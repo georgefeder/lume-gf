@@ -1,11 +1,12 @@
 Lume GF: on the Home gesture KSPlayer paused the stream as the app entered the background, because automatic PiP
 had usually not started yet, and Lume played it again once the window was up: a short freeze on the way into PiP
-(Georgs, 28 Nov). While automatic PiP can start, the stream keeps playing; it pauses only if no PiP window has come
-up 2 seconds later and the app is still in the background.
+(Georgs, 28 Nov). While automatic PiP is on, the stream keeps playing; it pauses only if no PiP window has come up
+2 seconds later and the app is still in the background. Multi-View tiles and the guide preview (no automatic PiP)
+pause at once as before.
 Made against KSPlayer bdfa2da (deps/KSPlayer/REVISION) with 0001 to 0006 applied.
 
 diff --git a/Sources/KSPlayer/AVPlayer/KSPlayerLayer.swift b/Sources/KSPlayer/AVPlayer/KSPlayerLayer.swift
-index 8add7d5..30fe55d 100644
+index 8add7d5..1e7c851 100644
 --- a/Sources/KSPlayer/AVPlayer/KSPlayerLayer.swift
 +++ b/Sources/KSPlayer/AVPlayer/KSPlayerLayer.swift
 @@ -656,6 +656,24 @@ extension KSPlayerLayer {
@@ -15,15 +16,15 @@ index 8add7d5..30fe55d 100644
 +        #if os(iOS)
 +        // Lume GF: the Home gesture's automatic PiP has usually not started yet as the app enters the background, and
 +        // pausing here, then playing again once the window was up, stopped the stream for a moment (Georgs, 28 Nov:
-+        // "the channel pauses for a small sec"). While automatic PiP can start, it keeps playing; it pauses only if no
-+        // PiP window has come up after a short wait and the app is still in the background.
-+        if #available(iOS 14.2, *), let pip = player.pipController, pip.canStartPictureInPictureAutomaticallyFromInline,
-+           pip.isPictureInPicturePossible
-+        {
-+            Task { [weak self] in
++        // "the channel pauses for a small sec"). While automatic PiP is on, it keeps playing; it pauses only if no PiP
++        // window has come up after a short wait (on this controller, or on the one a change of channel made meanwhile,
++        // 0005) and the app is still in the background. (Not gated on isPictureInPicturePossible: mid-start it may not
++        // say yes, and the wait covers a PiP that never comes.)
++        if #available(iOS 14.2, *), let pip = player.pipController, pip.canStartPictureInPictureAutomaticallyFromInline {
++            Task { @MainActor [weak self, weak pip] in
 +                try? await Task.sleep(nanoseconds: 2_000_000_000)
 +                guard let self, UIApplication.shared.applicationState == .background, state.isPlaying,
-+                      player.pipController?.isPictureInPictureActive != true
++                      pip?.isPictureInPictureActive != true, player.pipController?.isPictureInPictureActive != true
 +                else { return }
 +                pause()
 +            }
