@@ -144,6 +144,21 @@ final class GFTabletop {
         #endif
     }
 
+    /// Test builds' `-GFDemoGlow apple` or `apple2`: the reflection under the fold drawn by SwiftUI's background
+    /// extension effect (iOS 26) instead of our glow, to compare the two (Georgs, 30 Nov: "maybe it does not need to be
+    /// so custom coded"). Never in a TestFlight build.
+    static var appleGlowMode: String? {
+        #if GF_DEMO
+            GFDemo.glow
+        #else
+            nil
+        #endif
+    }
+
+    static var appleGlow: Bool {
+        appleGlowMode != nil
+    }
+
     /// The fold areas iOS reports for the view `proxy` measures (iOS 27.1 on), or the demo's pretend one.
     /// `GF_FOLD_API`: set by our builds made with Xcode 27.1 (the TestFlight archive, the screenshots); the simulator
     /// tests' older Xcode has no `reservedRegions`.
@@ -242,6 +257,29 @@ extension View {
 }
 
 extension View {
+    /// The video above the fold, as `gfTabletopArea` places it, after `ignoresSafeArea()`. In test builds'
+    /// `-GFDemoGlow` (`GFTabletop.appleGlowMode`), down to the bottom of the panel below the fold instead, that part
+    /// kept as safe area, so SwiftUI's background extension effect mirrors and blurs the video into it.
+    @ViewBuilder
+    func gfTabletopPicture(_ picture: CGRect?, frames: GFTabletopFrames?) -> some View {
+        #if os(iOS) && GF_DEMO
+            if let mode = GFTabletop.appleGlowMode, let picture, let frames {
+                if #available(iOS 26.0, *) {
+                    let below = max(0, frames.panel.maxY - picture.maxY)
+                    modifier(GFAppleGlowTest(below: below, inset: mode == "apple2"))
+                        .gfTabletopArea(CGRect(x: picture.minX, y: picture.minY, width: picture.width,
+                                               height: picture.height + below), from: .top)
+                } else {
+                    ignoresSafeArea().gfTabletopArea(picture, from: .top)
+                }
+            } else {
+                ignoresSafeArea().gfTabletopArea(picture, from: .top)
+            }
+        #else
+            ignoresSafeArea().gfTabletopArea(picture, from: .top)
+        #endif
+    }
+
     /// The player's controls across the whole width, as the picture is, on an upright screen with a column at its side
     /// (the iPhone Duo's outer screen: `GFTabletopLayout.controlsUseWholeWidth`). Their own margins keep them off the
     /// edge; the top row leaves the column's top, where the camera is, clear (`GFTabletop.topButtonsOnTheLeft`).
@@ -249,6 +287,30 @@ extension View {
         modifier(GFSideColumnWidth())
     }
 }
+
+#if os(iOS) && GF_DEMO
+    /// The video with Apple's mirror of it below (`gfTabletopPicture`): the band `below` it is safe area, kept by
+    /// `safeAreaPadding` or, for `apple2`, by a clear `safeAreaInset`; above and at the sides the video ignores the
+    /// screen's safe area as it does in the player.
+    @available(iOS 26.0, *)
+    private struct GFAppleGlowTest: ViewModifier {
+        let below: CGFloat
+        let inset: Bool
+
+        func body(content: Content) -> some View {
+            let mirrored = content
+                .ignoresSafeArea(edges: [.top, .horizontal])
+                .backgroundExtensionEffect()
+            if inset {
+                mirrored.safeAreaInset(edge: .bottom, spacing: 0) {
+                    Color.clear.frame(height: below).allowsHitTesting(false)
+                }
+            } else {
+                mirrored.safeAreaPadding(.bottom, below)
+            }
+        }
+    }
+#endif
 
 private struct GFSideColumnWidth: ViewModifier {
     func body(content: Content) -> some View {

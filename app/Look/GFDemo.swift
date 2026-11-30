@@ -57,6 +57,12 @@
             value(after: "-GFDemoHinge").flatMap(Double.init)
         }
 
+        /// `-GFDemoGlow apple` (or `apple2`): the folded player's reflection drawn by SwiftUI's background extension
+        /// effect instead of our glow (`GFTabletop.appleGlowMode`), to compare the two.
+        static var glow: String? {
+            value(after: "-GFDemoGlow")
+        }
+
         /// `-GFDemoStream <url>`: the channel `-GFDemoMoves play` opens plays this instead of its made-up address
         /// (which never plays: the player would fall back from KSPlayer to its other engines and show their error).
         static var streamURL: URL? {

@@ -70,6 +70,15 @@ shoot() {  # $1 = simulator id, $2 = bundle id, $3 = file name, rest = launch ar
   fi
 }
 
+later() {  # $1 = simulator id, $2 = name: the same screen pictured again GF_LATER seconds on, the app not relaunched
+  sleep "${GF_LATER:-3}"
+  if [ -n "$SHOT_DISPLAYS" ]; then
+    for D in $SHOT_DISPLAYS; do picture "$1" "$OUT/$2-later-${D#*:}.png" --display="${D%%:*}" || true; done
+  else
+    picture "$1" "$OUT/$2-later.png" || true
+  fi
+}
+
 film() {  # $1 = simulator id, $2 = bundle id, $3 = name, rest = launch arguments; films the screen, keeps frames
   SIM="$1"; BID="$2"; NAME="$3"; shift 3
   for TRY in 1 2 3; do
@@ -208,6 +217,16 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
     -GFDemoStream "$TEST_STREAM"
   shoot "$DUO" "$DBID" duo-player-opened -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 125 \
     -GFDemoStream "$TEST_STREAM"
+  # Apple's own mirror (SwiftUI's background extension effect, test builds' -GFDemoGlow) against our glow, each pictured
+  # twice a few seconds apart: a mirror of the playing picture changes between the two, a frozen one does not
+  # (Georgs, 30 Nov: "maybe it does not need to be so custom coded")
+  for G in ours apple apple2; do
+    GLOW=""; [ "$G" = ours ] || GLOW="-GFDemoGlow $G"
+    # shellcheck disable=SC2086
+    shoot "$DUO" "$DBID" "duo-glow-$G" -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 $GLOW \
+      -GFDemoStream "$TEST_STREAM"
+    later "$DUO" "duo-glow-$G"
+  done
   SHOT_DISPLAYS=""
   xcrun simctl shutdown "$DUO" >/dev/null 2>&1 || true
 else
