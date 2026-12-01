@@ -226,7 +226,7 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   # Apple's own mirror (SwiftUI's background extension effect, test builds' -GFDemoGlow) against our glow, each pictured
   # twice a few seconds apart: a mirror of the playing picture changes between the two, a frozen one does not
   # (Georgs, 30 Nov: "maybe it does not need to be so custom coded")
-  for G in ours apple apple2 apple3; do
+  for G in ours apple apple2; do
     GLOW=""; [ "$G" = ours ] || GLOW="-GFDemoGlow $G"
     # shellcheck disable=SC2086
     shoot "$DUO" "$DBID" "duo-glow-$G" -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 $GLOW \

@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index dd6f20e..cd2b038 100644
+index dd6f20e..a5d1f1f 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
 @@ -473,8 +473,8 @@ struct KSPlayerEngineView: View {
@@ -13,12 +13,22 @@ index dd6f20e..cd2b038 100644
  
                  gfUndrawnCover
                      .gfTabletopArea(gfTabletop?.video, from: .top)
-@@ -482,7 +482,7 @@ struct KSPlayerEngineView: View {
-                     .gfTabletopArea(gfPicture, from: .top)
+@@ -483,8 +483,16 @@ struct KSPlayerEngineView: View {
  
                  // Lume GF: below the fold, the controls sit over a reflection of the picture
--                if let gfTabletop, let gfPicture {
-+                if let gfTabletop, let gfPicture, !GFTabletop.appleGlow {
-                     GFVideoReflection(reflection: gfReflection, picture: gfPicture, area: gfTabletop.reflection)
-                         .gfTabletopArea(gfTabletop.reflection, from: .bottom)
+                 if let gfTabletop, let gfPicture {
+-                    GFVideoReflection(reflection: gfReflection, picture: gfPicture, area: gfTabletop.reflection)
+-                        .gfTabletopArea(gfTabletop.reflection, from: .bottom)
++                    if GFTabletop.appleGlow { // test builds' -GFDemoGlow: Apple's mirror, toned down to our glow's
++                        GFAppleGlowTone(crease: max(0, gfTabletop.panel.minY - gfPicture.maxY),
++                                        material: GFTabletop.appleGlowMode == "apple2")
++                            .gfTabletopArea(CGRect(x: gfTabletop.panel.minX, y: gfPicture.maxY,
++                                                   width: gfTabletop.panel.width,
++                                                   height: gfTabletop.panel.maxY - gfPicture.maxY), from: .bottom)
++                    } else {
++                        GFVideoReflection(reflection: gfReflection, picture: gfPicture, area: gfTabletop.reflection)
++                            .gfTabletopArea(gfTabletop.reflection, from: .bottom)
++                    }
                  }
+ 
+                 // KSPlayer decodes the selected subtitle into

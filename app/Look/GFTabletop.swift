@@ -265,15 +265,14 @@ extension View {
     @ViewBuilder
     func gfTabletopPicture(_ picture: CGRect?, frames: GFTabletopFrames?) -> some View {
         #if os(iOS) && GF_DEMO
-            if let mode = GFTabletop.appleGlowMode {
+            if GFTabletop.appleGlow {
                 if #available(iOS 26.0, *) {
                     // through the crease and 80% down the panel, where our glow has faded: never as tall as the screen,
                     // which grew the player round and round (gfTabletopArea; run 46538723187)
                     let below = picture.flatMap { picture in
                         frames.map { max(0, $0.panel.minY - picture.maxY) + $0.panel.height * 0.8 }
                     } ?? 0
-                    modifier(GFAppleGlowTest(below: below, inset: mode == "apple2",
-                                             effect: mode != "apple3" && below > 0))
+                    modifier(GFAppleGlowTest(below: below))
                         .gfTabletopArea(picture.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width,
                                                              height: $0.height + below) }, from: .top)
                 } else {
@@ -296,31 +295,48 @@ extension View {
 }
 
 #if os(iOS) && GF_DEMO
-    /// The video with Apple's mirror of it below (`gfTabletopPicture`): the band `below` it is safe area, kept by
-    /// `safeAreaPadding` or, for `apple2`, by a clear `safeAreaInset`; above and at the sides the video ignores the
-    /// screen's safe area as it does in the player. `apple3`: the same without the effect, to tell its doing from the
-    /// layout's.
+    /// The video with Apple's mirror of it below (`gfTabletopPicture`): the band `below` it is safe area
+    /// (`safeAreaPadding`); above and at the sides the video ignores the screen's safe area as it does in the player.
+    /// (Run 46553590491: the mirror follows the playing video, a sharp, bright copy as it comes; `GFAppleGlowTone`
+    /// tones it down.)
     @available(iOS 26.0, *)
     private struct GFAppleGlowTest: ViewModifier {
         let below: CGFloat
-        let inset: Bool
-        let effect: Bool
 
         func body(content: Content) -> some View {
             // unsplit (nothing below), the whole screen as the player's video has it
-            let mirrored = content
+            content
                 .ignoresSafeArea(edges: below > 0 ? [.top, .horizontal] : .all)
-                .backgroundExtensionEffect(isEnabled: effect)
-            if inset {
-                mirrored.safeAreaInset(edge: .bottom, spacing: 0) {
-                    Color.clear.frame(height: below).allowsHitTesting(false)
-                }
-            } else {
-                mirrored.safeAreaPadding(.bottom, below)
-            }
+                .backgroundExtensionEffect(isEnabled: below > 0)
+                .safeAreaPadding(.bottom, below)
         }
     }
 #endif
+
+/// Test builds' `-GFDemoGlow`: over Apple's mirror below the fold, what makes it our glow's strength and shape
+/// (Video.js's recreation of Netflix's: 35% strong at the fold, faded out 80% of the way down): the crease black, then
+/// black from 65% to whole by 80% down the panel. `material`: Apple's thinnest frosted material under that black too,
+/// for a softer blur than the effect's own (`apple2`).
+struct GFAppleGlowTone: View {
+    let crease: CGFloat
+    let material: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.black.frame(height: crease)
+            ZStack {
+                if material {
+                    Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+                }
+                LinearGradient(stops: [.init(color: .black.opacity(0.65), location: 0),
+                                       .init(color: .black, location: 0.8),
+                                       .init(color: .black, location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
 
 private struct GFSideColumnWidth: ViewModifier {
     func body(content: Content) -> some View {
