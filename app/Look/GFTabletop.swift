@@ -59,14 +59,21 @@ final class GFTabletop {
         #endif
         hingeDegrees = nil
         loggedTens = nil
+        NotificationCenter.default.post(name: Self.hingeChanged, object: nil)
     }
+
+    /// Posted when `hingeDegrees` changes: the reflection's fade, paused while it has nothing to follow, follows again.
+    static let hingeChanged = Notification.Name("GFTabletopHingeChanged")
 
     func hingeMoved(degrees: Double?, partlyOpen: Bool) {
         #if GF_DEMO
             if GFDemo.hinge != nil { return }
         #endif
         guard partlyOpen else { return }
-        hingeDegrees = degrees
+        if degrees != hingeDegrees {
+            hingeDegrees = degrees
+            NotificationCenter.default.post(name: Self.hingeChanged, object: nil)
+        }
         let tens = degrees.map { Int(($0 / 10).rounded()) }
         guard tens != loggedTens else { return }
         loggedTens = tens
@@ -496,8 +503,13 @@ struct GFVideoReflection: View {
     /// animation: no SwiftUI view is redrawn or animated for it, so nothing it does competes with KSPlayer, which draws
     /// the video from the main thread too (Georgs, 29 Oct, on build 82: moving the hinge, the video "starts to stutter"
     /// and then "speeds up to get back with audio"; build 82 animated the reflection with SwiftUI at every refresh).
+    /// Its display link pauses once the fade has caught up, and wakes when the hinge moves (`GFTabletop.hingeChanged`),
+    /// the panel's size or the picture's height changes: woken every frame for nothing, it took the main thread
+    /// KSPlayer draws on, and held a ProMotion screen at 60 Hz.
     final class GFReflectionFadeView: UIView {
-        var pictureHeight: CGFloat = 0
+        var pictureHeight: CGFloat = 0 {
+            didSet { if pictureHeight != oldValue { wake() } }
+        }
 
         /// How quickly the fade catches up with the hinge, which reports at the system's pace: about 1 / `followRate`
         /// seconds behind it, its steps smoothed.
@@ -519,6 +531,8 @@ struct GFVideoReflection: View {
             // nothing animates by itself: the fade follows the hinge tick by tick
             fade.actions = ["endPoint": NSNull(), "bounds": NSNull(), "position": NSNull(), "frame": NSNull()]
             layer.addSublayer(fade)
+            NotificationCenter.default.addObserver(self, selector: #selector(wake), name: GFTabletop.hingeChanged,
+                                                   object: nil)
         }
 
         @available(*, unavailable)
@@ -530,6 +544,13 @@ struct GFVideoReflection: View {
             super.layoutSubviews()
             fade.frame = bounds
             end = nil // a new size takes the hinge's fade at once
+            wake()
+        }
+
+        /// Follows the hinge again, from a standing start (no catch-up step for the time it was paused).
+        @objc private func wake() {
+            lastTick = nil
+            link?.isPaused = false
         }
 
         override func didMoveToWindow() {
@@ -557,7 +578,10 @@ struct GFVideoReflection: View {
             lastTick = now
             var next = end.map { $0 + (target - $0) * CGFloat(1 - exp(-Self.followRate * elapsed)) } ?? target
             if abs(target - next) < 0.5 { next = target } // settled: no more steps too small to see
-            guard next != end else { return }
+            guard next != end else {
+                link?.isPaused = true // caught up: nothing to do until something wakes it
+                return
+            }
             end = next
             CATransaction.begin()
             CATransaction.setDisableActions(true)
