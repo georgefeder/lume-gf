@@ -57,8 +57,8 @@
             value(after: "-GFDemoHinge").flatMap(Double.init)
         }
 
-        /// `-GFDemoGlow apple` (or `apple2`): the folded player's reflection drawn by SwiftUI's background extension
-        /// effect instead of our glow (`GFTabletop.appleGlowMode`), to compare the two.
+        /// `-GFDemoGlow apple` (or `apple2`; `apple3` without the effect): the folded player's reflection drawn by
+        /// SwiftUI's background extension effect instead of our glow (`GFTabletop.appleGlowMode`), to compare the two.
         static var glow: String? {
             value(after: "-GFDemoGlow")
         }

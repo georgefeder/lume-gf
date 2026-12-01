@@ -153,6 +153,9 @@ APP=$(build "$IOS" iphonesimulator); BID=$(start "$IOS" "$APP")
 # CarPlay's scene as built (patch 0057; Xcode's generated manifest replaced it until patch 0058, build 133 crashed on HomeView)
 [ "$(plutil -extract UIApplicationSceneManifest.UISceneConfigurations.CPTemplateApplicationSceneSessionRoleApplication.0.UISceneDelegateClassName raw -o - "$APP/Info.plist" 2>/dev/null)" = "Lume.GFCarPlaySceneDelegate" ] \
   || { echo "screenshots: the built app has no CarPlay scene (Lume.GFCarPlaySceneDelegate) in its scene manifest" >&2; exit 1; }
+# GF_ONLY_GLOW=1 (the glow test branch) pictures just the iPhone Duo's glow test
+ONLY_GLOW="${GF_ONLY_GLOW:-0}"
+if [ "$ONLY_GLOW" != 1 ]; then
 # a freshly booted iPhone shows first-boot notices (the Apple Intelligence banner covered a picture once)
 echo "screenshots: letting the iPhone settle ($SETTLE s)"; sleep "$SETTLE"
 for LOOK in dark light; do
@@ -186,6 +189,7 @@ xcrun simctl ui "$IOS" appearance dark
 # (after the films: a playing channel may turn the iPhone sideways)
 shoot "$IOS" "$BID" iphone-player-level-dark -GFDemo list -GFDemoMoves play,level -GFDemoStream "$TEST_STREAM"
 shoot "$IOS" "$BID" iphone-guide-landscape-dark -GFDemo guide -GFDemoMoves landscape  # last: the iPhone stays sideways
+fi
 xcrun simctl shutdown "$IOS" >/dev/null 2>&1 || true
 
 # the iPhone Duo (Georgs' since 23 Oct; the iOS 27.1 SDK fills its inner display), in the pose it starts in: no
@@ -195,6 +199,7 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   echo "screenshots: letting the iPhone Duo settle ($SETTLE s)"; sleep "$SETTLE"
   xcrun simctl ui "$DUO" appearance dark
   SHOT_DISPLAYS=$(duo_displays "$DUO"); echo "screenshots: iPhone Duo displays: ${SHOT_DISPLAYS:-one}"
+  if [ "$ONLY_GLOW" != 1 ]; then
   # it boots folded and Xcode 27.1's simctl has nothing to unfold it (help, ui and io enumerate checked, run
   # 39978237971): the inner display pictures stay black until it does
   shoot "$DUO" "$DBID" duo-guide-dark -GFDemo guide
@@ -217,10 +222,11 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
     -GFDemoStream "$TEST_STREAM"
   shoot "$DUO" "$DBID" duo-player-opened -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 125 \
     -GFDemoStream "$TEST_STREAM"
+  fi
   # Apple's own mirror (SwiftUI's background extension effect, test builds' -GFDemoGlow) against our glow, each pictured
   # twice a few seconds apart: a mirror of the playing picture changes between the two, a frozen one does not
   # (Georgs, 30 Nov: "maybe it does not need to be so custom coded")
-  for G in ours apple apple2; do
+  for G in ours apple apple2 apple3; do
     GLOW=""; [ "$G" = ours ] || GLOW="-GFDemoGlow $G"
     # shellcheck disable=SC2086
     shoot "$DUO" "$DBID" "duo-glow-$G" -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 $GLOW \
@@ -233,6 +239,7 @@ else
   echo "screenshots: no iPhone Duo simulator in this Xcode"
 fi
 
+[ "$ONLY_GLOW" != 1 ] || { echo "screenshots: glow test only (GF_ONLY_GLOW)"; exit 0; }
 TV=$(sh "$CI/pick-simulator.sh" tvOS 2>/dev/null) || TV=$(new_tv) \
   || { xcodebuild -downloadPlatform tvOS >&2; TV=$(new_tv); }
 APP=$(build "$TV" appletvsimulator); BID=$(start "$TV" "$APP")

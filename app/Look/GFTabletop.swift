@@ -265,8 +265,10 @@ extension View {
         #if os(iOS) && GF_DEMO
             if let mode = GFTabletop.appleGlowMode, let picture, let frames {
                 if #available(iOS 26.0, *) {
-                    let below = max(0, frames.panel.maxY - picture.maxY)
-                    modifier(GFAppleGlowTest(below: below, inset: mode == "apple2"))
+                    // through the crease and 80% down the panel, where our glow has faded: never as tall as the screen,
+                    // which grew the player round and round (gfTabletopArea; run 46538723187)
+                    let below = max(0, frames.panel.minY - picture.maxY) + frames.panel.height * 0.8
+                    modifier(GFAppleGlowTest(below: below, inset: mode == "apple2", effect: mode != "apple3"))
                         .gfTabletopArea(CGRect(x: picture.minX, y: picture.minY, width: picture.width,
                                                height: picture.height + below), from: .top)
                 } else {
@@ -291,16 +293,18 @@ extension View {
 #if os(iOS) && GF_DEMO
     /// The video with Apple's mirror of it below (`gfTabletopPicture`): the band `below` it is safe area, kept by
     /// `safeAreaPadding` or, for `apple2`, by a clear `safeAreaInset`; above and at the sides the video ignores the
-    /// screen's safe area as it does in the player.
+    /// screen's safe area as it does in the player. `apple3`: the same without the effect, to tell its doing from the
+    /// layout's.
     @available(iOS 26.0, *)
     private struct GFAppleGlowTest: ViewModifier {
         let below: CGFloat
         let inset: Bool
+        let effect: Bool
 
         func body(content: Content) -> some View {
             let mirrored = content
                 .ignoresSafeArea(edges: [.top, .horizontal])
-                .backgroundExtensionEffect()
+                .backgroundExtensionEffect(isEnabled: effect)
             if inset {
                 mirrored.safeAreaInset(edge: .bottom, spacing: 0) {
                     Color.clear.frame(height: below).allowsHitTesting(false)

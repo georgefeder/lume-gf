@@ -231,6 +231,8 @@ jobs:
           sh gf/ci/apply-dep-patches.sh gf Lume "$RUNNER_TEMP/spm"
       - name: Screenshots (demo channels, iPhone and Apple TV)
         run: sh gf/ci/screenshots.sh Lume "$RUNNER_TEMP/screenshots"
+        env:
+          GF_ONLY_GLOW: "1"  # the glow test branch only: just the iPhone Duo's glow pictures
       # what Georgs saw on build 9 (programmes beside and under the panel, the first row in the fade, a focused long
       # programme over its neighbour) must not come back
       - name: Guide checks
