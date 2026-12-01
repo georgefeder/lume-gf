@@ -258,19 +258,24 @@ extension View {
 
 extension View {
     /// The video above the fold, as `gfTabletopArea` places it, after `ignoresSafeArea()`. In test builds'
-    /// `-GFDemoGlow` (`GFTabletop.appleGlowMode`), down to the bottom of the panel below the fold instead, that part
-    /// kept as safe area, so SwiftUI's background extension effect mirrors and blurs the video into it.
+    /// `-GFDemoGlow` (`GFTabletop.appleGlowMode`), down through the crease and most of the panel below the fold
+    /// instead, that part kept as safe area, so SwiftUI's background extension effect mirrors and blurs the video into
+    /// it. The test's views keep one shape from launch, before and after the fold is read: a new shape made a new video
+    /// view, which KSPlayer never drew into (run 46546973765: black above the fold too, with the effect off as well).
     @ViewBuilder
     func gfTabletopPicture(_ picture: CGRect?, frames: GFTabletopFrames?) -> some View {
         #if os(iOS) && GF_DEMO
-            if let mode = GFTabletop.appleGlowMode, let picture, let frames {
+            if let mode = GFTabletop.appleGlowMode {
                 if #available(iOS 26.0, *) {
                     // through the crease and 80% down the panel, where our glow has faded: never as tall as the screen,
                     // which grew the player round and round (gfTabletopArea; run 46538723187)
-                    let below = max(0, frames.panel.minY - picture.maxY) + frames.panel.height * 0.8
-                    modifier(GFAppleGlowTest(below: below, inset: mode == "apple2", effect: mode != "apple3"))
-                        .gfTabletopArea(CGRect(x: picture.minX, y: picture.minY, width: picture.width,
-                                               height: picture.height + below), from: .top)
+                    let below = picture.flatMap { picture in
+                        frames.map { max(0, $0.panel.minY - picture.maxY) + $0.panel.height * 0.8 }
+                    } ?? 0
+                    modifier(GFAppleGlowTest(below: below, inset: mode == "apple2",
+                                             effect: mode != "apple3" && below > 0))
+                        .gfTabletopArea(picture.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width,
+                                                             height: $0.height + below) }, from: .top)
                 } else {
                     ignoresSafeArea().gfTabletopArea(picture, from: .top)
                 }
@@ -302,8 +307,9 @@ extension View {
         let effect: Bool
 
         func body(content: Content) -> some View {
+            // unsplit (nothing below), the whole screen as the player's video has it
             let mirrored = content
-                .ignoresSafeArea(edges: [.top, .horizontal])
+                .ignoresSafeArea(edges: below > 0 ? [.top, .horizontal] : .all)
                 .backgroundExtensionEffect(isEnabled: effect)
             if inset {
                 mirrored.safeAreaInset(edge: .bottom, spacing: 0) {
