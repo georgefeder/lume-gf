@@ -1,0 +1,26 @@
+diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
+index dd6f20e..6966ebc 100644
+--- a/Lume/Views/Player/KSPlayerEngineView.swift
++++ b/Lume/Views/Player/KSPlayerEngineView.swift
+@@ -473,17 +473,17 @@ struct KSPlayerEngineView: View {
+                         chaseVideoInfo()
+                     }
+                 }
+-                .ignoresSafeArea()
+-                .gfTabletopArea(gfPicture, from: .top) // Lume GF: standing on the fold when stood up
++                // Lume GF: standing on the fold when stood up, Apple's mirror of it below (iOS 26)
++                .gfTabletopPicture(gfPicture, frames: gfTabletop)
+ 
+                 gfUndrawnCover
+                     .gfTabletopArea(gfTabletop?.video, from: .top)
+                 zapFrameOverlay
+                     .gfTabletopArea(gfPicture, from: .top)
+ 
+-                // Lume GF: below the fold, the controls sit over a reflection of the picture
++                // Lume GF: below the fold, the controls sit over a reflection of the picture (Apple's mirror, faded)
+                 if let gfTabletop, let gfPicture {
+-                    GFVideoReflection(reflection: gfReflection, picture: gfPicture, area: gfTabletop.reflection)
++                    GFVideoReflection(picture: gfPicture, area: gfTabletop.reflection)
+                         .gfTabletopArea(gfTabletop.reflection, from: .bottom)
+                 }
+ 

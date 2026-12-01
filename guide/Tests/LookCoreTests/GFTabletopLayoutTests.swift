@@ -46,6 +46,25 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.reflectionStretch(hingeDegrees: nil) == 1)
     }
 
+    @Test func `Apple's mirror reaches through the crease and most of the panel, never the screen's foot`() {
+        // the pretend fold on the Duo's front screen (CI screenshots): picture 0-327, crease 24, panel 351-678
+        let panel = CGRect(x: 0, y: 351, width: 466, height: 327)
+        let depth = GFTabletopLayout.mirrorDepth(pictureFoot: 327, panel: panel)
+        #expect(abs(depth - (24 + 327 * 0.9)) < 0.001)
+        #expect(327 + depth < panel.maxY) // a layer as tall as the screen grows the player round and round
+    }
+
+    @Test func `the reflection fades out with the hinge, within the mirror`() {
+        let upright = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 90, pictureHeight: 327, panelHeight: 327)
+        #expect(abs(upright - 0.8 * GFTabletopLayout.reflectionStretch(hingeDegrees: 90) * 327) < 0.001)
+        let opened = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 125, pictureHeight: 327, panelHeight: 327)
+        #expect(opened < upright)
+        // leaning far forward it would reach past the mirror: it fades out where the mirror ends
+        let leaning = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 40, pictureHeight: 327, panelHeight: 327)
+        #expect(leaning == 327 * GFTabletopLayout.mirrorShare)
+        #expect(GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 90, pictureHeight: 0, panelHeight: 327) == 1)
+    }
+
     @Test func `the controls take the whole width beside the front screen's side column, and only there`() {
         let front = CGSize(width: 457, height: 678)
         #expect(GFTabletopLayout.controlsUseWholeWidth(size: front, leading: 0, trailing: 84))

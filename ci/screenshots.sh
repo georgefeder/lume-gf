@@ -70,6 +70,15 @@ shoot() {  # $1 = simulator id, $2 = bundle id, $3 = file name, rest = launch ar
   fi
 }
 
+later() {  # $1 = simulator id, $2 = name: the same screen pictured again GF_LATER seconds on, the app not relaunched
+  sleep "${GF_LATER:-3}"
+  if [ -n "$SHOT_DISPLAYS" ]; then
+    for D in $SHOT_DISPLAYS; do picture "$1" "$OUT/$2-later-${D#*:}.png" --display="${D%%:*}" || true; done
+  else
+    picture "$1" "$OUT/$2-later.png" || true
+  fi
+}
+
 film() {  # $1 = simulator id, $2 = bundle id, $3 = name, rest = launch arguments; films the screen, keeps frames
   SIM="$1"; BID="$2"; NAME="$3"; shift 3
   for TRY in 1 2 3; do
@@ -206,6 +215,8 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   # opened further: the reflection is shorter
   shoot "$DUO" "$DBID" duo-player-folded -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 \
     -GFDemoStream "$TEST_STREAM"
+  # a few seconds on: Apple's mirror below the fold follows the playing picture (Georgs, 1 Dec)
+  later "$DUO" duo-player-folded
   shoot "$DUO" "$DBID" duo-player-opened -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 125 \
     -GFDemoStream "$TEST_STREAM"
   SHOT_DISPLAYS=""
