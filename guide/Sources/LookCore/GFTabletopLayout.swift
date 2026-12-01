@@ -36,7 +36,7 @@ nonisolated enum GFTabletopLayout {
         return CGRect(x: video.midX - width / 2, y: video.maxY - height, width: width, height: height)
     }
 
-    /// The longest the reflection gets, leaning far forward: the glow is drawn this long and stretched to the hinge's.
+    /// The longest the reflection gets, leaning far forward.
     static let longestStretch: CGFloat = 1.6
 
     /// How long the reflection below the fold is, as a share of the picture's height, at a hinge angle in degrees (0
@@ -50,6 +50,25 @@ nonisolated enum GFTabletopLayout {
         let eyeOut = 5.0, eyeUp = 3.75
         let reach = eyeOut + eyeUp * (cos(angle) - eyeOut) / (eyeUp + sin(angle))
         return min(longestStretch, max(0.15, CGFloat(reach)))
+    }
+
+    /// How far below the picture's foot Apple's mirror of it reaches (SwiftUI's background extension effect, iOS 26;
+    /// Georgs, 1 Dec): through the crease and `mirrorShare` of the panel. Never to the screen's foot: a layer as tall as
+    /// the screen grew the player round and round (gfTabletopArea; CI run 46538723187).
+    static func mirrorDepth(pictureFoot: CGFloat, panel: CGRect) -> CGFloat {
+        max(0, panel.minY - pictureFoot) + panel.height * mirrorShare
+    }
+
+    static let mirrorShare: CGFloat = 0.9
+
+    /// How strong the reflection is at the top of the panel: Video.js's recreation of Netflix's glow, `opacity: 0.35`.
+    static let reflectionStrength: CGFloat = 0.35
+
+    /// Where the reflection has faded out, in points below the panel's top: 80% of its length at the hinge's angle
+    /// (`reflectionStretch` of the picture's height; Video.js: "transparent 80%"), within the mirror.
+    static func reflectionFadeEnd(hingeDegrees: Double?, pictureHeight: CGFloat, panelHeight: CGFloat) -> CGFloat {
+        let end = 0.8 * reflectionStretch(hingeDegrees: hingeDegrees) * pictureHeight
+        return min(max(end, 1), max(1, panelHeight * mirrorShare))
     }
 
     /// A pretend fold across the middle, for test builds' screenshots (no simulator command folds an iPhone Duo).
