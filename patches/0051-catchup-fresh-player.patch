@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 62efdcf..47a939f 100644
+index b381a09..2bc75e5 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -512,7 +512,10 @@ struct FullScreenPlayerView: View {
@@ -28,10 +28,10 @@ index dd69cc5..8484424 100644
          return true
      }
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Options.swift b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-index 2464d56..daa367d 100644
+index 792ec1e..42c5583 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Options.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-@@ -153,9 +153,13 @@ enum KSPlayerOptionsFactory {
+@@ -215,9 +215,13 @@ enum KSPlayerOptionsFactory {
          if media.gfCatchup != nil { KSOptions.firstPlayerType = KSMEPlayer.self }
          // Lume GF: each step of a channel change, at the time it happened, in the diagnostic report ("Zap: ...";
          // deps/KSPlayer/0003), and the full-screen player's live changes timed for our server (GFZapReporter)

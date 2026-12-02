@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/MainTabView.swift b/Lume/Views/MainTabView.swift
-index 1783fbe..34979e7 100644
+index 90a25dd..ffee271 100644
 --- a/Lume/Views/MainTabView.swift
 +++ b/Lume/Views/MainTabView.swift
-@@ -128,10 +128,12 @@ struct MainTabView: View {
+@@ -168,10 +168,12 @@ struct MainTabView: View {
          // `onPlayPauseCommand` sits above this one in the focused chain and is
          // never shadowed. The guard covers the plain overlays instead, which
          // tvOS focus reaches straight through.

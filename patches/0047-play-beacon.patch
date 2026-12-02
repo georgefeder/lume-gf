@@ -43,7 +43,7 @@ index afe76a1..18c3242 100644
              "engine fallback \(previous, privacy: .public) -> \(replacement, privacy: .public)"
          )
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 94d950c..62efdcf 100644
+index d0392aa..b381a09 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -442,6 +442,7 @@ struct FullScreenPlayerView: View {
@@ -135,10 +135,10 @@ index 7107799..7661fbf 100644
          // Reset session gates so stale callbacks from the previous session don't
          // prematurely clear the spinner or reset the reconnect budget.
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 1fb1e7a..c27a10b 100644
+index 00fdae7..1eab883 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -329,6 +329,7 @@ struct KSPlayerEngineView: View {
+@@ -332,6 +332,7 @@ struct KSPlayerEngineView: View {
                  cancelStartupWatchdog()
                  cancelStallWatchdog()
                  PlaybackQoE.shared.endSession()
@@ -146,7 +146,7 @@ index 1fb1e7a..c27a10b 100644
                  NowPlayingService.shared.detachTransport(owner: coordinator)
                  coordinator.resetPlayer()
              }
-@@ -546,6 +547,7 @@ struct KSPlayerEngineView: View {
+@@ -549,6 +550,7 @@ struct KSPlayerEngineView: View {
                  cancelStartupWatchdog()
                  cancelStallWatchdog()
                  PlaybackQoE.shared.endSession()

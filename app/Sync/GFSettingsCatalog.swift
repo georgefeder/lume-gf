@@ -27,7 +27,10 @@ enum GFSettingsCatalog {
         // Lume 3.2: one card per title across playlists
         LibrarySettings.groupDuplicateTitlesKey,
         // Lume GF: the shows followed (GFFollowStore)
-        GFFollowedShows.storageKey
+        GFFollowedShows.storageKey,
+        // Lume 3.5: subtitles turned on in the preferred subtitle languages, one switch for every engine (it replaced
+        // KSPlayer's own), and those languages, like the preferred audio languages
+        PlayerSettings.Language.autoSelectSubtitlesKey, PlayerSettings.Language.preferredSubtitleLanguagesKey
     ]
 
     static let perKind: [String] = [
@@ -43,7 +46,7 @@ enum GFSettingsCatalog {
         PlayerSettings.KSPlayer.accurateSeekKey, PlayerSettings.KSPlayer.adaptiveKey,
         PlayerSettings.KSPlayer.asyncDecompressionKey, PlayerSettings.KSPlayer.autoDeinterlaceKey,
         PlayerSettings.KSPlayer.autoPipKey, PlayerSettings.KSPlayer.autoRotateKey,
-        PlayerSettings.KSPlayer.autoSelectSubtitleKey, PlayerSettings.KSPlayer.codecLowDelayKey,
+        PlayerSettings.KSPlayer.codecLowDelayKey,
         PlayerSettings.KSPlayer.hardwareDecodeKey, PlayerSettings.KSPlayer.liveBufferKey,
         PlayerSettings.KSPlayer.loopPlayKey, PlayerSettings.KSPlayer.maxBufferKey, PlayerSettings.KSPlayer.noBufferKey,
         PlayerSettings.KSPlayer.primaryEngineKey, PlayerSettings.KSPlayer.secondOpenKey,
@@ -73,7 +76,10 @@ enum GFSettingsCatalog {
         // Lume 3.4: AetherEngine's 1080p upscaling, untagged HDR and bitmap subtitle text, like its other options;
         // the Apple TV guide preview's sound, like its size
         PlayerSettings.Aether.upscaleFullHDKey, PlayerSettings.Aether.untaggedVideoColorKey,
-        PlayerSettings.Aether.bitmapSubtitleTextKey, PlayerSettings.tvGuidePreviewSoundKey
+        PlayerSettings.Aether.bitmapSubtitleTextKey, PlayerSettings.tvGuidePreviewSoundKey,
+        // Lume 3.5: the tab bar's order and the Home tab switch (Settings › Library › Tabs), like the Home screen's
+        // sections; Lume keeps them on the device, ours shares them between devices of a kind
+        TabLayoutSettings.orderKey, TabLayoutSettings.homeEnabledKey
     ]
 
     /// Left to the device by our sync. The Live TV rail switches are synced by Lume itself since 2.5, account-wide

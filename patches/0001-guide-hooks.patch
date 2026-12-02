@@ -24,7 +24,7 @@ index 0d0ed24..dfc71ca 100644
  </dict>
  </plist>
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index d52cda0..a93f7b5 100644
+index 272452a..cc6432c 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
 @@ -33,6 +33,7 @@ struct LumeApp: App {
@@ -34,8 +34,8 @@ index d52cda0..a93f7b5 100644
 +        GuideScheduler.registerBackgroundTasks()
          // First, so the launch marker precedes anything the setup below logs.
          DiagnosticSession.start()
-         let (catalog, cloud) = Self.makeModelContainers()
-@@ -43,6 +44,9 @@ struct LumeApp: App {
+         if CommandLine.arguments.contains("-ui-testing") {
+@@ -46,6 +47,9 @@ struct LumeApp: App {
              // can resume a Cast session, which may end before that task runs.
              CastService.shared.progressCommitter = CastProgressCommitter(container: catalog)
          #endif
@@ -45,7 +45,7 @@ index d52cda0..a93f7b5 100644
          let coordinator = CloudSyncCoordinator(
              catalogContainer: catalog,
              cloudContainer: cloud,
-@@ -470,6 +474,8 @@ struct LumeApp: App {
+@@ -477,6 +481,8 @@ struct LumeApp: App {
                      // nothing is pending (see `EPGRefreshGate`).
                      EPGSyncService.shared.configure(container: catalogContainer)
                      EPGSyncService.shared.syncIfDue()
@@ -54,7 +54,7 @@ index d52cda0..a93f7b5 100644
  
                      // Seed the widget / Top Shelf snapshot once services are up
                      // (after profile bootstrap, so the catalog is profile-scoped).
-@@ -498,6 +504,7 @@ struct LumeApp: App {
+@@ -505,6 +511,7 @@ struct LumeApp: App {
                      Task { await backendChoiceWatcher.refresh() }
                  }
                  .onChange(of: scenePhase) { _, phase in
@@ -99,7 +99,7 @@ index 2a4c0c0..f4a9e4d 100644
          currentText = ""
          if elementName == "programme" {
 diff --git a/Lume/Services/Sync/EPGSyncManager.swift b/Lume/Services/Sync/EPGSyncManager.swift
-index 96a623a..1e79a11 100644
+index 732c379..556fc78 100644
 --- a/Lume/Services/Sync/EPGSyncManager.swift
 +++ b/Lume/Services/Sync/EPGSyncManager.swift
 @@ -63,62 +63,49 @@ actor EPGSyncManager {

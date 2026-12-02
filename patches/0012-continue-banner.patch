@@ -1,8 +1,8 @@
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index 479a0bd..8c51cc1 100644
+index bcc11c6..3589f46 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -334,6 +334,7 @@ struct LumeApp: App {
+@@ -337,6 +337,7 @@ struct LumeApp: App {
          WindowGroup {
              // Lume GF: the screenshot build's demo (-D GF_DEMO only); every other build shows ContentView
              GFDemoSwitch { ContentView() }
@@ -11,7 +11,7 @@ index 479a0bd..8c51cc1 100644
                  .environment(PremiumManager.shared)
                  .environment(cloudSync)
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 4a35c75..be7f73e 100644
+index b4a63a0..9ecd9cf 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -265,6 +265,8 @@ struct FullScreenPlayerView: View {

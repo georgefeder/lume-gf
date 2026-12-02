@@ -1,5 +1,5 @@
 diff --git a/Lume.xcodeproj/project.pbxproj b/Lume.xcodeproj/project.pbxproj
-index 103dbf2..cddfd99 100644
+index 94df3e0..ffe0be1 100644
 --- a/Lume.xcodeproj/project.pbxproj
 +++ b/Lume.xcodeproj/project.pbxproj
 @@ -688,8 +688,8 @@

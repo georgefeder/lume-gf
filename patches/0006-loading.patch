@@ -34,7 +34,7 @@ index 45b8a3a..660096c 100644
 +    }
  }
 diff --git a/Lume/Services/Sync/EPGSyncManager.swift b/Lume/Services/Sync/EPGSyncManager.swift
-index 1e79a11..e6ee31f 100644
+index 556fc78..6241a04 100644
 --- a/Lume/Services/Sync/EPGSyncManager.swift
 +++ b/Lume/Services/Sync/EPGSyncManager.swift
 @@ -79,6 +79,9 @@ actor EPGSyncManager {
@@ -165,10 +165,10 @@ index df851af..02acd6f 100644
              }
              .alert("Clear Recently Watched", isPresented: $confirmingClear) {
 diff --git a/Lume/Views/MainTabView.swift b/Lume/Views/MainTabView.swift
-index facad42..1783fbe 100644
+index 96a41b8..90a25dd 100644
 --- a/Lume/Views/MainTabView.swift
 +++ b/Lume/Views/MainTabView.swift
-@@ -184,6 +184,9 @@ struct MainTabView: View {
+@@ -222,6 +222,9 @@ struct MainTabView: View {
              // Returning to the foreground re-checks staleness — for a long-lived
              // app this is the practical equivalent of "on launch".
              if phase == .active {

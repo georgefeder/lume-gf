@@ -29,10 +29,10 @@ index dfc71ca..3005694 100644
  	<array>
  		<string>audio</string>
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index 3071b2b..a422b54 100644
+index 3074ea3..0971fd7 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -39,6 +39,11 @@ struct LumeApp: App {
+@@ -42,6 +42,11 @@ struct LumeApp: App {
          let (catalog, cloud) = Self.makeModelContainers()
          catalogContainer = catalog
          cloudContainer = cloud

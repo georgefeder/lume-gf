@@ -1,8 +1,8 @@
 diff --git a/Lume/Services/Player/PlayerSettings.swift b/Lume/Services/Player/PlayerSettings.swift
-index dc8727b..965f3be 100644
+index 4a0e682..fa06592 100644
 --- a/Lume/Services/Player/PlayerSettings.swift
 +++ b/Lume/Services/Player/PlayerSettings.swift
-@@ -479,7 +479,7 @@ enum PlayerSettings {
+@@ -491,7 +491,7 @@ enum PlayerSettings {
  
          static let hardwareDecodeDefault = true
          static let asyncDecompressionDefault = true
@@ -11,9 +11,9 @@ index dc8727b..965f3be 100644
          static let accurateSeekDefault = false
          static let loopPlayDefault = false
          static let systemProxyDefault = true
-@@ -491,7 +491,7 @@ enum PlayerSettings {
+@@ -502,7 +502,7 @@ enum PlayerSettings {
+         static let codecLowDelayDefault = false
          static let autoPipDefault = true
-         static let autoSelectSubtitleDefault = false
          /// Minimum forward buffer for live streams, in seconds.
 -        static let liveBufferDefault = 4
 +        static let liveBufferDefault = 2

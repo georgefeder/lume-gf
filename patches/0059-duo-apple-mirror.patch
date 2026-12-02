@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index dd6f20e..6966ebc 100644
+index a93ec35..4e9fa21 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -473,17 +473,17 @@ struct KSPlayerEngineView: View {
+@@ -476,17 +476,17 @@ struct KSPlayerEngineView: View {
                          chaseVideoInfo()
                      }
                  }

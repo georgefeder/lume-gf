@@ -45,12 +45,13 @@ nonisolated struct GuideFetcher {
             try? FileManager.default.removeItem(at: tempURL)
             throw M3UError.serverError(status)
         case let .newGuide(newEtag, newLastModified, serverBuild):
-            let stable = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".xmltv")
+            // Lume 3.5: named like Lume's own sync files, so its launch sweep removes what a killed process left
+            let stable = SyncTempFiles.makeURL(suffix: ".xmltv")
             try FileManager.default.moveItem(at: tempURL, to: stable)
             var file = stable
             if GzipFile.isGzip(stable) {
+                defer { try? FileManager.default.removeItem(at: stable) } // a broken .gz too, not only a good one
                 file = try GzipFile.decompress(stable)
-                try? FileManager.default.removeItem(at: stable)
             }
             return .file(file, etag: newEtag, lastModified: newLastModified, serverBuild: serverBuild,
                          isTemporary: true)

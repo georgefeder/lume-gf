@@ -24,10 +24,10 @@ index 85bfbf7..24faef4 100644
  
  nonisolated extension URLComponents {
 diff --git a/Lume/Services/Network/XtreamClient.swift b/Lume/Services/Network/XtreamClient.swift
-index 7b76c31..65effac 100644
+index dcf226e..55c3d27 100644
 --- a/Lume/Services/Network/XtreamClient.swift
 +++ b/Lume/Services/Network/XtreamClient.swift
-@@ -510,8 +510,12 @@ final nonisolated class XtreamClient: Sendable {
+@@ -508,8 +508,12 @@ final nonisolated class XtreamClient: Sendable {
      /// Builds a playback URL for a live stream. `format` overrides the
      /// playlist's own container preference; when omitted the playlist decides,
      /// falling back to HLS.
@@ -55,7 +55,7 @@ index 342d98d..bc98b83 100644
          return adoption.engineAttempt == engineAttempt && adoption.mediaID == activeMedia.id
      }
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index be7f73e..78cc702 100644
+index 9ecd9cf..9c1a4d3 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -90,6 +90,11 @@ struct FullScreenPlayerView: View {
