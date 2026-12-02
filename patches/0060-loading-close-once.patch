@@ -1,0 +1,48 @@
+diff --git a/Lume/Views/Player/AetherEngineEngineView.swift b/Lume/Views/Player/AetherEngineEngineView.swift
+index d4beaca..c870dfa 100644
+--- a/Lume/Views/Player/AetherEngineEngineView.swift
++++ b/Lume/Views/Player/AetherEngineEngineView.swift
+@@ -126,8 +126,9 @@ import SwiftUI
+ 
+                 // Lume GF: a channel that has not started can still be closed, as with the other engines (Georgs,
+                 // 15 Nov: a broken channel on the iPhone Duo left only the spinner, nothing to tap)
++                // Lume 3.5's spinner has its own close button: ours covers the moments without the spinner
+                 #if os(iOS)
+-                    if !coordinator.hasStartedPlayback, !loadFailed {
++                    if !coordinator.hasStartedPlayback, !loadFailed, !coordinator.isBuffering || media.title.isEmpty {
+                         GFLoadingCloseButton(onClose: { closePlayer() })
+                             .transition(.opacity)
+                     }
+diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
+index 4e9fa21..4dc1f39 100644
+--- a/Lume/Views/Player/KSPlayerEngineView.swift
++++ b/Lume/Views/Player/KSPlayerEngineView.swift
+@@ -521,8 +521,9 @@ struct KSPlayerEngineView: View {
+                         .transition(.opacity)
+                 }
+ 
+-                // Lume GF: a channel that has not started can still be closed (Georgs, 1 Nov)
+-                if !hasStartedPlayback, !gfJumped, !loadFailed, !GFTabletop.demoFold {
++                // Lume GF: a channel that has not started can still be closed (Georgs, 1 Nov); while the spinner is up
++                // Lume's own close button on it does that (Lume 3.5), ours covers the moments without it
++                if !hasStartedPlayback, !gfJumped, !loadFailed, !GFTabletop.demoFold, !isBuffering || media.title.isEmpty {
+                     GFLoadingCloseButton(onClose: { closePlayer() })
+                         .transition(.opacity)
+                 }
+diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
+index b3e9552..5dae392 100644
+--- a/Lume/Views/Player/LumeEngineEngineView.swift
++++ b/Lume/Views/Player/LumeEngineEngineView.swift
+@@ -179,9 +179,10 @@ struct LumeEngineEngineView: View {
+                     .transition(.opacity)
+             }
+ 
+-            // Lume GF: a channel that has not started can still be closed (Georgs, 1 Nov)
++            // Lume GF: a channel that has not started can still be closed (Georgs, 1 Nov); while the spinner is up
++            // Lume's own close button on it does that (Lume 3.5), ours covers the moments without it
+             #if os(iOS)
+-                if !coordinator.hasStartedPlayback, !loadFailed {
++                if !coordinator.hasStartedPlayback, !loadFailed, !coordinator.isBuffering || media.title.isEmpty {
+                     GFLoadingCloseButton(onClose: { closePlayer() })
+                         .transition(.opacity)
+                 }
