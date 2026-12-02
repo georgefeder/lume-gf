@@ -1,8 +1,8 @@
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index a0dc1aa..3071b2b 100644
+index a7a87f6..3074ea3 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -49,6 +49,8 @@ struct LumeApp: App {
+@@ -52,6 +52,8 @@ struct LumeApp: App {
          if let playlists = try? ModelContext(catalog).fetchCount(FetchDescriptor<Playlist>()) {
              GFStoreWipes.noteLaunch(playlistCount: playlists)
          }
@@ -85,10 +85,10 @@ index bd8b158..23ef17c 100644
                  ForYouRow(
                      items: recommendations,
 diff --git a/Lume/Views/MainTabView.swift b/Lume/Views/MainTabView.swift
-index 34979e7..847738a 100644
+index ffee271..20fe5b4 100644
 --- a/Lume/Views/MainTabView.swift
 +++ b/Lume/Views/MainTabView.swift
-@@ -66,9 +66,19 @@ struct MainTabView: View {
+@@ -76,7 +76,12 @@ struct MainTabView: View {
      /// (Settings › Library › Tabs), or in Combined every type a member
      /// contributes.
      private func visibleTabs(in scope: CatalogScope) -> Set<PlaylistTab> {
@@ -101,24 +101,29 @@ index 34979e7..847738a 100644
 +        return tabs
      }
  
+     /// The tabs in the bar, in the viewer's order (Settings › Library › Tabs).
+@@ -93,6 +98,11 @@ struct MainTabView: View {
+         orderedTabs(content: visibleTabs(in: catalogScope))
+     }
+ 
 +    #if os(tvOS)
 +        /// Lume GF: Settings › Library › Films & Series on This Apple TV (GFTVFilms)
 +        @AppStorage(GFCatalogPlan.tvFilmsAndSeriesKey) private var gfTVFilms = false
 +    #endif
 +
      private func showsTab(_ tab: AppTab) -> Bool {
-         visibleTabs(in: catalogScope).showsTab(tab)
-     }
+         guard let mainTab = MainTab(appTab: tab) else { return true }
+         return currentTabs.contains(mainTab)
 diff --git a/Lume/Views/Settings/SettingsView+Library.swift b/Lume/Views/Settings/SettingsView+Library.swift
-index aa9cdb5..27815a1 100644
+index 740db45..48f38bc 100644
 --- a/Lume/Views/Settings/SettingsView+Library.swift
 +++ b/Lume/Views/Settings/SettingsView+Library.swift
-@@ -211,6 +211,8 @@ private func libraryTabsFooter(_ scope: CatalogScope, activePlaylist: Playlist?)
-             // priority-1 member.
-             let activePlaylist = playlists.primaryMember(of: scope)
+@@ -220,6 +220,8 @@ extension PlaylistTab {
+                 orderRaw: tabOrderRaw, showsContent: scope.isCombined || activePlaylist != nil
+             )
              return VStack(alignment: .leading, spacing: 36) {
 +                GFTVFilmsRow() // Lume GF: films and series on this Apple TV at all
 +
                  VStack(alignment: .leading, spacing: 8) {
                      TVSettingsSectionLabel("Tabs")
-                     if scope.isCombined {
+                     VStack(spacing: 2) {

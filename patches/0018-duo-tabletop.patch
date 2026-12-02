@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 165dc1f..7b07f89 100644
+index 61ecf6f..83008a3 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
 @@ -83,6 +83,10 @@ struct KSPlayerEngineView: View {
@@ -13,7 +13,7 @@ index 165dc1f..7b07f89 100644
      /// True while the engine is preparing or (re)buffering, so the spinner shows
      /// both on first open and on a mid-stream stall.
      @State var isBuffering = true
-@@ -471,27 +475,43 @@ struct KSPlayerEngineView: View {
+@@ -474,27 +478,43 @@ struct KSPlayerEngineView: View {
                      }
                  }
                  .ignoresSafeArea()
@@ -54,12 +54,12 @@ index 165dc1f..7b07f89 100644
 +                    .gfTabletopArea(gfTabletop?.video, from: .top)
  
                  if isBuffering {
-                     PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title)
+                     PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
 +                        .gfTabletopArea(gfTabletop?.video, from: .top)
                          .transition(.opacity)
                  }
  
-@@ -501,9 +521,12 @@ struct KSPlayerEngineView: View {
+@@ -504,9 +524,12 @@ struct KSPlayerEngineView: View {
                          onRetry: { retryPlayback() },
                          onClose: { closePlayer() }
                      )

@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/AetherEngineEngineView.swift b/Lume/Views/Player/AetherEngineEngineView.swift
-index 6ef25a9..1b36e08 100644
+index 42897ec..d4beaca 100644
 --- a/Lume/Views/Player/AetherEngineEngineView.swift
 +++ b/Lume/Views/Player/AetherEngineEngineView.swift
 @@ -145,7 +145,7 @@ import SwiftUI

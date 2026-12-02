@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 78cc702..94d950c 100644
+index 9c1a4d3..d0392aa 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -245,7 +245,9 @@ struct FullScreenPlayerView: View {

@@ -78,7 +78,7 @@ index 0e6d985..605e576 100644
              }
              .task(id: media.id) {
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index 82f4968..b9eea96 100644
+index fadfbd2..57931ae 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
 @@ -65,12 +65,15 @@ import SwiftUI
@@ -104,10 +104,10 @@ index 82f4968..b9eea96 100644
              }
              .task(id: media.id) {
 diff --git a/Lume/Views/Player/LumeEngineCoordinator.swift b/Lume/Views/Player/LumeEngineCoordinator.swift
-index bb5d4e4..0efa131 100644
+index c993950..2ac4bec 100644
 --- a/Lume/Views/Player/LumeEngineCoordinator.swift
 +++ b/Lume/Views/Player/LumeEngineCoordinator.swift
-@@ -272,6 +272,13 @@ final class LumeEngineCoordinator: NSObject, ObservableObject {
+@@ -273,6 +273,13 @@ final class LumeEngineCoordinator: NSObject, ObservableObject {
  
      // MARK: Transport
  
@@ -122,7 +122,7 @@ index bb5d4e4..0efa131 100644
          let session = session
          let playing = isPlaying
 diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
-index 13c74b8..8a2689b 100644
+index e49f578..95cf129 100644
 --- a/Lume/Views/Player/LumeEngineEngineView.swift
 +++ b/Lume/Views/Player/LumeEngineEngineView.swift
 @@ -482,6 +482,7 @@ struct LumeEngineEngineView: View {

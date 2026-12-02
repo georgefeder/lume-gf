@@ -64,7 +64,7 @@ index 605e576..5b1406e 100644
              .padding(.horizontal, 20)
              .padding(.top, 12)
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index b9eea96..1da9a91 100644
+index 57931ae..2e6f619 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
 @@ -116,9 +116,16 @@ import SwiftUI
@@ -86,10 +86,10 @@ index b9eea96..1da9a91 100644
              .padding(.horizontal, 20)
              .padding(.top, 12)
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 7b07f89..21ffa0b 100644
+index 83008a3..b67e1c0 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -502,6 +502,9 @@ struct KSPlayerEngineView: View {
+@@ -505,6 +505,9 @@ struct KSPlayerEngineView: View {
                  if isControlsVisible, hasStartedPlayback && !loadFailed || GFTabletop.demoFold {
                      controlsOverlay
                          .gfTabletopArea(gfTabletop?.panel, from: .bottom, bottomInset: gfTabletop?.bottomInset ?? 0)
@@ -99,9 +99,9 @@ index 7b07f89..21ffa0b 100644
                          .transition(.opacity.animation(.easeInOut(duration: 0.2)))
                  }
  
-@@ -512,6 +515,13 @@ struct KSPlayerEngineView: View {
+@@ -515,6 +518,13 @@ struct KSPlayerEngineView: View {
                  if isBuffering {
-                     PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title)
+                     PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
                          .gfTabletopArea(gfTabletop?.video, from: .top)
 +                        .gfControlsBesideSideColumn() // Lume GF: centred on the iPhone Duo's outer screen
 +                        .transition(.opacity)
@@ -113,7 +113,7 @@ index 7b07f89..21ffa0b 100644
                          .transition(.opacity)
                  }
  
-@@ -522,6 +532,7 @@ struct KSPlayerEngineView: View {
+@@ -525,6 +535,7 @@ struct KSPlayerEngineView: View {
                          onClose: { closePlayer() }
                      )
                      .gfTabletopArea(gfTabletop?.video, from: .top)
@@ -122,7 +122,7 @@ index 7b07f89..21ffa0b 100644
                  }
              }
 diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
-index 8a2689b..1694d25 100644
+index 95cf129..b3e9552 100644
 --- a/Lume/Views/Player/LumeEngineEngineView.swift
 +++ b/Lume/Views/Player/LumeEngineEngineView.swift
 @@ -145,6 +145,8 @@ struct LumeEngineEngineView: View {
@@ -137,7 +137,7 @@ index 8a2689b..1694d25 100644
 @@ -173,15 +175,25 @@ struct LumeEngineEngineView: View {
  
              if coordinator.isBuffering, !loadFailed {
-                 PlayerLoadingIndicator(title: coordinator.hasStartedPlayback ? nil : media.title)
+                 PlayerLoadingIndicator(title: coordinator.hasStartedPlayback ? nil : media.title, onClose: closePlayer)
 +                    .gfControlsBesideSideColumn() // Lume GF: centred on the iPhone Duo's outer screen
                      .transition(.opacity)
              }

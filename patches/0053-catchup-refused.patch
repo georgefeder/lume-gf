@@ -12,7 +12,7 @@ index 953e431..919fa73 100644
  
      /// The detail screen that opened this stream offers other sources of the
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 47a939f..5bf3a18 100644
+index 2bc75e5..6be084c 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -95,6 +95,10 @@ struct FullScreenPlayerView: View {

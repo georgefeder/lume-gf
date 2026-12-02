@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Options.swift b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-index 3db0243..9158fdd 100644
+index bd23e79..16d75a8 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Options.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-@@ -155,7 +155,11 @@ enum KSPlayerOptionsFactory {
+@@ -217,7 +217,11 @@ enum KSPlayerOptionsFactory {
              Logger.player.info("Zap: \(line, privacy: .public)")
              GFZapReporter.shared.note(line)
          }
@@ -14,9 +14,9 @@ index 3db0243..9158fdd 100644
 +        }
  
          let options = LumeKSOptions(
-             preferredAudioLanguages: PlayerLanguageOptions.load().preferredAudioLanguages,
-@@ -179,6 +183,13 @@ enum KSPlayerOptionsFactory {
-         options.autoSelectEmbedSubtitle = settings.autoSelectSubtitle
+             languageOptions: PlayerLanguageOptions.load(),
+@@ -242,6 +246,13 @@ enum KSPlayerOptionsFactory {
+         options.autoSelectEmbedSubtitle = false
          options.maxBufferDuration = Double(settings.maxBuffer)
          options.preferredForwardBufferDuration = Double(media.isLive ? settings.liveBuffer : settings.vodBuffer)
 +        // Lume GF: a live channel's stream check (avformat_find_stream_info) reads about 1 MB and 1 s, not FFmpeg's

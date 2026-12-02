@@ -23,7 +23,7 @@ index 5b1406e..ac225d0 100644
              .padding(.horizontal, 4)
              .glassEffectCompat(.regularInteractive, in: Capsule())
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index 1da9a91..64a8eb4 100644
+index 2e6f619..4e8948e 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
 @@ -299,6 +299,7 @@ import SwiftUI
@@ -136,10 +136,10 @@ index 1140566..d348bd4 100644
                      // macOS always shows both buttons; its toolbar has room.
                      Section {
 diff --git a/Lume/Views/Settings/PlayerEngineSettingsViews.swift b/Lume/Views/Settings/PlayerEngineSettingsViews.swift
-index bee8f2f..c4b262a 100644
+index b474137..49d0d51 100644
 --- a/Lume/Views/Settings/PlayerEngineSettingsViews.swift
 +++ b/Lume/Views/Settings/PlayerEngineSettingsViews.swift
-@@ -341,8 +341,6 @@ import SwiftUI
+@@ -338,8 +338,6 @@ import SwiftUI
          @AppStorage(PlayerSettings.KSPlayer.liveBufferKey) private var liveBuffer = PlayerSettings.KSPlayer.liveBufferDefault
          @AppStorage(PlayerSettings.KSPlayer.vodBufferKey) private var vodBuffer = PlayerSettings.KSPlayer.vodBufferDefault
          @AppStorage(PlayerSettings.KSPlayer.maxBufferKey) private var maxBuffer = PlayerSettings.KSPlayer.maxBufferDefault
@@ -148,7 +148,7 @@ index bee8f2f..c4b262a 100644
  
          @State private var showResetConfirmation = false
  
-@@ -359,7 +357,6 @@ import SwiftUI
+@@ -356,7 +354,6 @@ import SwiftUI
                      TVOptionToggleRow(title: "Codec Low Delay", isOn: $codecLowDelay)
                      TVOptionToggleRow(title: "Auto Deinterlace", isOn: $autoDeinterlace)
                      TVOptionToggleRow(title: "Auto Rotate", isOn: $autoRotate)
@@ -157,7 +157,7 @@ index bee8f2f..c4b262a 100644
  
                  VStack(alignment: .leading, spacing: 8) {
 diff --git a/Lume/Views/Settings/PlayerSettingsView.swift b/Lume/Views/Settings/PlayerSettingsView.swift
-index e60028a..5524fb0 100644
+index 0338afe..ed5dcaa 100644
 --- a/Lume/Views/Settings/PlayerSettingsView.swift
 +++ b/Lume/Views/Settings/PlayerSettingsView.swift
 @@ -21,8 +21,6 @@
@@ -169,7 +169,7 @@ index e60028a..5524fb0 100644
          @AppStorage(PlayerSettings.Playback.skipIntervalKey)
          private var skipIntervalRaw = PlayerSkipInterval.platformDefault
          @AppStorage(PlayerSettings.StreamInfo.enabledKey)
-@@ -76,6 +74,8 @@
+@@ -75,6 +73,8 @@
  
          var body: some View {
              List {
@@ -178,9 +178,9 @@ index e60028a..5524fb0 100644
                  Section {
                      if showsRotateToLandscape {
                          Toggle("Rotate to Landscape", isOn: $rotateToLandscape)
-@@ -157,13 +157,7 @@
-                     }
-                 }
+@@ -133,13 +133,7 @@
+ 
+                 PlayerSubtitlesSection()
  
 -                Section {
 -                    Toggle("Show Quality Switch", isOn: $liveQualitySwitch)
@@ -250,7 +250,7 @@ index 7f62b57..898fcb7 100644
          case .system: "System"
          }
 diff --git a/Lume/Views/Settings/SettingsView+TVPlayer.swift b/Lume/Views/Settings/SettingsView+TVPlayer.swift
-index d26d72c..3c8d178 100644
+index cac3985..8a11666 100644
 --- a/Lume/Views/Settings/SettingsView+TVPlayer.swift
 +++ b/Lume/Views/Settings/SettingsView+TVPlayer.swift
 @@ -56,6 +56,14 @@ import SwiftUI
@@ -268,8 +268,8 @@ index d26d72c..3c8d178 100644
                  VStack(alignment: .leading, spacing: 8) {
                      TVSettingsSectionLabel("Playback")
                      tvPremiumToggleRow("Autoplay Next Episode", isOn: $autoPlayNext, feature: .playbackControls)
-@@ -84,30 +92,7 @@ import SwiftUI
-                     }
+@@ -92,30 +100,7 @@ import SwiftUI
+                         .padding(.top, 6)
                  }
  
 -                // Viewer-facing too, so it belongs up here with Languages
@@ -301,10 +301,10 @@ index d26d72c..3c8d178 100644
                  // Its own section rather than a row under Live TV: it governs
                  // every direction the player reads, VOD scrubbing included,
 diff --git a/Lume/Views/Settings/SettingsView.swift b/Lume/Views/Settings/SettingsView.swift
-index 8b1ac8d..021f0fa 100644
+index e765ec2..07cac0b 100644
 --- a/Lume/Views/Settings/SettingsView.swift
 +++ b/Lume/Views/Settings/SettingsView.swift
-@@ -83,7 +83,15 @@ struct SettingsView: View {
+@@ -82,7 +82,15 @@ struct SettingsView: View {
          /// The category whose content is shown in the right pane. Changes only
          /// when a rail row is activated (Live TV's model): moving focus through
          /// the rail just highlights.
@@ -321,7 +321,7 @@ index 8b1ac8d..021f0fa 100644
          /// Bumped to hand focus to the rail's selected category — Menu from a
          /// pane's top level, or the tab-bar entry catcher.
          @State private var railFocusRequest = 0
-@@ -347,6 +355,7 @@ struct SettingsView: View {
+@@ -342,6 +350,7 @@ struct SettingsView: View {
          /// out of any sub-page — and moves focus into its pane.
          private func activate(_ category: SettingsCategory) {
              selectedCategory = category

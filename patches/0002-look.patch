@@ -1,8 +1,8 @@
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index a93f7b5..3740464 100644
+index cc6432c..daed841 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -332,7 +332,8 @@ struct LumeApp: App {
+@@ -335,7 +335,8 @@ struct LumeApp: App {
  
      var body: some Scene {
          WindowGroup {
@@ -55,10 +55,10 @@ index 791654d..3508bbe 100644
          case .trendingMovies: "film"
          case .trendingSeries: "tv"
 diff --git a/Lume/Services/Player/NowPlayingService.swift b/Lume/Services/Player/NowPlayingService.swift
-index 9b32e6b..04ab7b3 100644
+index 8e308a7..aca86e8 100644
 --- a/Lume/Services/Player/NowPlayingService.swift
 +++ b/Lume/Services/Player/NowPlayingService.swift
-@@ -343,10 +343,10 @@ final class NowPlayingService {
+@@ -349,10 +349,10 @@ final class NowPlayingService {
          descriptor.fetchLimit = 1
          guard let stream = try? context.fetch(descriptor).first else { return nil }
          guard let channelId = stream.epgChannelId, !channelId.isEmpty else {
@@ -510,7 +510,7 @@ index 122a063..d610534 100644
          .onAppear {
              coordinator.onTime = { current in
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index dbdd4b9..4a35c75 100644
+index c9cf3b4..b4a63a0 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -262,7 +262,8 @@ struct FullScreenPlayerView: View {
@@ -524,10 +524,10 @@ index dbdd4b9..4a35c75 100644
          .macPlayerWindow(activeMedia: activeMedia, launchMedia: media) { switchMedia(to: $0) }
          .playerRecording(for: activeMedia)
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 1566b2c..a46048e 100644
+index 1b3c449..2529aca 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -310,7 +310,7 @@ struct KSPlayerEngineView: View {
+@@ -313,7 +313,7 @@ struct KSPlayerEngineView: View {
                  }
              }
              .subtitleSearch(isPresented: $isSearchingSubtitles, media: media, onPick: applyExternalSubtitle)
@@ -536,7 +536,7 @@ index 1566b2c..a46048e 100644
              .hueFrameSource(coordinator, isPictureInPicture: isPipActive)
              .onAppear {
                  engine.attach(coordinator: coordinator)
-@@ -498,7 +498,7 @@ struct KSPlayerEngineView: View {
+@@ -501,7 +501,7 @@ struct KSPlayerEngineView: View {
                  }
              }
              .subtitleSearch(isPresented: $isSearchingSubtitles, media: media, onPick: applyExternalSubtitle)
@@ -546,7 +546,7 @@ index 1566b2c..a46048e 100644
                  attachNowPlayingTransport()
                  scheduleHide()
 diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
-index dfc802b..13c74b8 100644
+index a48e59a..e49f578 100644
 --- a/Lume/Views/Player/LumeEngineEngineView.swift
 +++ b/Lume/Views/Player/LumeEngineEngineView.swift
 @@ -188,7 +188,7 @@ struct LumeEngineEngineView: View {
