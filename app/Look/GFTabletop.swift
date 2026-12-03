@@ -488,9 +488,10 @@ struct GFVideoReflection: View {
             didSet { if picture != oldValue { placed = nil } }
         }
 
-        /// Video.js's strength for Netflix's glow.
+        /// Video.js's strength for Netflix's glow, at full: a little less as the phone stands up straight
+        /// (`GFTabletopLayout.glowOpacity`).
         private static let strength: Float = 0.35
-        /// How quickly the stretch catches up with the hinge, which reports at the system's pace: about
+        /// How quickly the stretch and strength catch up with the hinge, which reports at the system's pace: about
         /// 1 / `followRate` seconds behind it, its steps smoothed.
         private static let followRate: Double = 30
 
@@ -500,6 +501,8 @@ struct GFVideoReflection: View {
         private var shown: CGImage?
         private var still = -1
         private var stretch: CGFloat?
+        /// The layer's opacity as last set: `strength` times the hinge's share.
+        private var opacity: Float?
         private var lastTick: CFTimeInterval?
         /// The picture and image size the layer was placed for.
         private var placed: (picture: CGRect, image: CGSize)?
@@ -514,7 +517,7 @@ struct GFVideoReflection: View {
             glow.magnificationFilter = .linear
             // nothing animates by itself: the stretch follows the hinge tick by tick
             glow.actions = ["contents": NSNull(), "transform": NSNull(), "bounds": NSNull(), "position": NSNull(),
-                            "anchorPoint": NSNull()]
+                            "anchorPoint": NSNull(), "opacity": NSNull()]
             layer.addSublayer(glow)
         }
 
@@ -531,7 +534,8 @@ struct GFVideoReflection: View {
             guard window != nil else {
                 shown = nil
                 glow.contents = nil
-                stretch = nil // back on screen, it takes the hinge's length at once
+                stretch = nil // back on screen, it takes the hinge's length and strength at once
+                opacity = nil
                 return
             }
             let fresh = CADisplayLink(target: GFGlowTick(self), selector: #selector(GFGlowTick.tick(_:)))
@@ -540,7 +544,7 @@ struct GFVideoReflection: View {
             link = fresh
         }
 
-        /// Each refresh: the newest picture, and the stretch a step nearer the hinge's.
+        /// Each refresh: the newest picture, and the stretch and strength a step nearer the hinge's.
         fileprivate func tick(at now: CFTimeInterval) {
             let live = reflection.isLive
             let image = live ? shrinker.image(for: reflection.currentFrame()?.cvPixelBuffer) : reflection.image
@@ -563,10 +567,19 @@ struct GFVideoReflection: View {
             }
             guard let image else { return }
             place(for: image)
-            let target = GFTabletopLayout.reflectionStretch(hingeDegrees: GFTabletop.shared.hingeDegrees)
+            let hinge = GFTabletop.shared.hingeDegrees
             let elapsed = lastTick.map { min(now - $0, 0.1) } ?? 0
             lastTick = now
-            var length = stretch.map { $0 + (target - $0) * CGFloat(1 - exp(-Self.followRate * elapsed)) } ?? target
+            let step = 1 - exp(-Self.followRate * elapsed)
+            let goal = Self.strength * Float(GFTabletopLayout.glowOpacity(hingeDegrees: hinge))
+            var strength = opacity.map { $0 + (goal - $0) * Float(step) } ?? goal
+            if abs(goal - strength) < 0.001 { strength = goal } // settled, as the stretch below
+            if strength != opacity {
+                opacity = strength
+                glow.opacity = strength
+            }
+            let target = GFTabletopLayout.reflectionStretch(hingeDegrees: hinge)
+            var length = stretch.map { $0 + (target - $0) * CGFloat(step) } ?? target
             if abs(target - length) < 0.001 { length = target } // settled: no more steps too small to see
             guard length != stretch else { return }
             stretch = length
