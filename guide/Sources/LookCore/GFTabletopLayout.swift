@@ -68,6 +68,20 @@ nonisolated enum GFTabletopLayout {
     /// Where the glow has faded out, as a share of its length.
     static let glowFadeEnd = 0.8
 
+    /// How strong the whole glow is at a hinge angle in degrees, as a share of its full strength (nil unknown: as
+    /// upright, like the stretch): `uprightGlow` with the upper half standing straight up or leaning forward, where the
+    /// glow is longest, easing back to full by `glowFullFrom` open. Georgs, 3 Dec, on build 148: "the more the phone
+    /// is closer to 90 deg the less slightly opacity ... so it's not as strong so it feels more natural".
+    static func glowOpacity(hingeDegrees: Double?) -> Double {
+        let opened = ((hingeDegrees ?? 90) - 90) / (glowFullFrom - 90)
+        return 1 - (1 - uprightGlow) * (1 - smoothStep(opened))
+    }
+
+    /// The glow's strength standing upright, as a share of its full strength.
+    static let uprightGlow = 0.7
+    /// The hinge angle in degrees from which the glow is at full strength.
+    static let glowFullFrom = 125.0
+
     /// 0 to 1 with no jump in pace at either end.
     private static func smoothStep(_ value: Double) -> Double {
         let clamped = min(max(value, 0), 1)

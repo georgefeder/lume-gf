@@ -65,6 +65,26 @@ struct GFTabletopLayoutTests {
         }
     }
 
+    @Test func `the glow is a little softer as the phone stands up straight`() {
+        let share = GFTabletopLayout.glowOpacity(hingeDegrees:)
+        let upright = GFTabletopLayout.uprightGlow
+        #expect(upright > 0.5 && upright < 1) // softer, not gone
+        #expect(abs(share(90) - upright) < 0.000_001)
+        #expect(abs(share(70) - upright) < 0.000_001) // leaning forward: no softer still
+        #expect(share(nil) == share(90)) // unknown: as upright, like the stretch
+        #expect(share(GFTabletopLayout.glowFullFrom) == 1)
+        #expect(share(160) == 1)
+        // brighter step by step as it opens, no jump between neighbouring degrees
+        var previous = share(90)
+        for degrees in 91 ... 125 {
+            let now = share(Double(degrees))
+            #expect(now >= previous)
+            #expect(now - previous < 0.03)
+            previous = now
+        }
+        #expect(share(100) < 1)
+    }
+
     @Test func `the controls take the whole width beside the front screen's side column, and only there`() {
         let front = CGSize(width: 457, height: 678)
         #expect(GFTabletopLayout.controlsUseWholeWidth(size: front, leading: 0, trailing: 84))
