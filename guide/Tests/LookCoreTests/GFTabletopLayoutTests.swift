@@ -46,23 +46,23 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.reflectionStretch(hingeDegrees: nil) == 1)
     }
 
-    @Test func `Apple's mirror reaches through the crease and most of the panel, never the screen's foot`() {
-        // the pretend fold on the Duo's front screen (CI screenshots): picture 0-327, crease 24, panel 351-678
-        let panel = CGRect(x: 0, y: 351, width: 466, height: 327)
-        let depth = GFTabletopLayout.mirrorDepth(pictureFoot: 327, panel: panel)
-        #expect(abs(depth - (24 + 327 * 0.9)) < 0.001)
-        #expect(327 + depth < panel.maxY) // a layer as tall as the screen grows the player round and round
-    }
-
-    @Test func `the reflection fades out with the hinge, within the mirror`() {
-        let upright = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 90, pictureHeight: 327, panelHeight: 327)
-        #expect(abs(upright - 0.8 * GFTabletopLayout.reflectionStretch(hingeDegrees: 90) * 327) < 0.001)
-        let opened = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 125, pictureHeight: 327, panelHeight: 327)
-        #expect(opened < upright)
-        // leaning far forward it would reach past the mirror: it fades out where the mirror ends
-        let leaning = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 40, pictureHeight: 327, panelHeight: 327)
-        #expect(leaning == 327 * GFTabletopLayout.mirrorShare)
-        #expect(GFTabletopLayout.reflectionFadeEnd(hingeDegrees: 90, pictureHeight: 0, panelHeight: 327) == 1)
+    @Test func `the glow eases in from nothing at the fold and fades out by 80%`() {
+        let strength = GFTabletopLayout.glowStrength(along:)
+        #expect(strength(0) == 0)
+        #expect(strength(-0.1) == 0)
+        #expect(strength(0.02) < 0.03) // no line by the hinge: barely there just below it
+        #expect(abs(strength(GFTabletopLayout.glowEaseIn) - 1) < 0.000_001)
+        #expect(strength(0.8) == 0)
+        #expect(strength(1) == 0)
+        // up all the way in, down all the way out, no step between neighbouring rows anywhere
+        var previous = 0.0
+        for step in 1 ... 1000 {
+            let along = Double(step) / 1000, now = strength(along)
+            #expect(now >= 0 && now <= 1)
+            #expect(abs(now - previous) < 0.01)
+            if along <= GFTabletopLayout.glowEaseIn { #expect(now >= previous) } else { #expect(now <= previous) }
+            previous = now
+        }
     }
 
     @Test func `the controls take the whole width beside the front screen's side column, and only there`() {

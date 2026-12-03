@@ -36,7 +36,7 @@ nonisolated enum GFTabletopLayout {
         return CGRect(x: video.midX - width / 2, y: video.maxY - height, width: width, height: height)
     }
 
-    /// The longest the reflection gets, leaning far forward.
+    /// The longest the reflection gets, leaning far forward: the glow is drawn this long and stretched to the hinge's.
     static let longestStretch: CGFloat = 1.6
 
     /// How long the reflection below the fold is, as a share of the picture's height, at a hinge angle in degrees (0
@@ -52,23 +52,26 @@ nonisolated enum GFTabletopLayout {
         return min(longestStretch, max(0.15, CGFloat(reach)))
     }
 
-    /// How far below the picture's foot Apple's mirror of it reaches (SwiftUI's background extension effect, iOS 26;
-    /// Georgs, 1 Dec): through the crease and `mirrorShare` of the panel. Never to the screen's foot: a layer as tall as
-    /// the screen grew the player round and round (gfTabletopArea; CI run 46538723187).
-    static func mirrorDepth(pictureFoot: CGFloat, panel: CGRect) -> CGFloat {
-        max(0, panel.minY - pictureFoot) + panel.height * mirrorShare
+    /// How strong the glow below the fold is along its length (0 at the fold, 1 at its foot), as a share of its full
+    /// strength: nothing at the fold, rising smoothly to full `glowEaseIn` of the way down, then falling smoothly to
+    /// nothing at `glowFadeEnd` (Video.js: "transparent 80%"). Both curves level off where they meet, so no row stands
+    /// out as a line. Georgs, 3 Dec, on build 145's Apple mirror and the glow before it: no "really hard line of where
+    /// the reflection starts towards the hinge", it "should gradually ease into the reflection".
+    static func glowStrength(along: Double) -> Double {
+        if along <= 0 || along >= glowFadeEnd { return 0 }
+        if along < glowEaseIn { return smoothStep(along / glowEaseIn) }
+        return 1 - smoothStep((along - glowEaseIn) / (glowFadeEnd - glowEaseIn))
     }
 
-    static let mirrorShare: CGFloat = 0.9
+    /// Where the glow reaches full strength, as a share of its length.
+    static let glowEaseIn = 0.25
+    /// Where the glow has faded out, as a share of its length.
+    static let glowFadeEnd = 0.8
 
-    /// How strong the reflection is at the top of the panel: Video.js's recreation of Netflix's glow, `opacity: 0.35`.
-    static let reflectionStrength: CGFloat = 0.35
-
-    /// Where the reflection has faded out, in points below the panel's top: 80% of its length at the hinge's angle
-    /// (`reflectionStretch` of the picture's height; Video.js: "transparent 80%"), within the mirror.
-    static func reflectionFadeEnd(hingeDegrees: Double?, pictureHeight: CGFloat, panelHeight: CGFloat) -> CGFloat {
-        let end = 0.8 * reflectionStretch(hingeDegrees: hingeDegrees) * pictureHeight
-        return min(max(end, 1), max(1, panelHeight * mirrorShare))
+    /// 0 to 1 with no jump in pace at either end.
+    private static func smoothStep(_ value: Double) -> Double {
+        let clamped = min(max(value, 0), 1)
+        return clamped * clamped * (3 - 2 * clamped)
     }
 
     /// A pretend fold across the middle, for test builds' screenshots (no simulator command folds an iPhone Duo).

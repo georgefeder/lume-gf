@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import CoreVideo
 import Foundation
@@ -5,6 +6,7 @@ import KSPlayer
 import OSLog
 import QuartzCore
 import SwiftUI
+import VideoToolbox
 #if canImport(UIKit)
     import UIKit
 #endif
@@ -23,7 +25,7 @@ final class GFTabletop {
     @ObservationIgnored private var closing: Task<Void, Never>?
     private static let settle: Duration = .milliseconds(600)
     /// How far the phone is open, in degrees (assumed 0 closed, 180 flat; Apple does not say), nil until iOS tells:
-    /// the reflection's fade follows it (`GFTabletopLayout.reflectionFadeEnd`). Read by the fade each frame.
+    /// the reflection's length follows it (`GFTabletopLayout.reflectionStretch`). Read by the glow each frame.
     @ObservationIgnored private(set) var hingeDegrees: Double?
     /// The last ten degrees logged, so the report shows the angles the phone stood at without a line per degree.
     @ObservationIgnored private var loggedTens: Int?
@@ -59,21 +61,14 @@ final class GFTabletop {
         #endif
         hingeDegrees = nil
         loggedTens = nil
-        NotificationCenter.default.post(name: Self.hingeChanged, object: nil)
     }
-
-    /// Posted when `hingeDegrees` changes: the reflection's fade, paused while it has nothing to follow, follows again.
-    static let hingeChanged = Notification.Name("GFTabletopHingeChanged")
 
     func hingeMoved(degrees: Double?, partlyOpen: Bool) {
         #if GF_DEMO
             if GFDemo.hinge != nil { return }
         #endif
         guard partlyOpen else { return }
-        if degrees != hingeDegrees {
-            hingeDegrees = degrees
-            NotificationCenter.default.post(name: Self.hingeChanged, object: nil)
-        }
+        hingeDegrees = degrees
         let tens = degrees.map { Int(($0 / 10).rounded()) }
         guard tens != loggedTens else { return }
         loggedTens = tens
@@ -177,13 +172,35 @@ nonisolated struct GFTabletopFrames: Equatable {
     }
 }
 
-/// The picture's shape while the player is split, kept out of the player's own state: the picture stands on the fold
-/// (`GFTabletopLayout.picture`) with Apple's mirror of it below (`gfTabletopPicture`).
+/// What the reflection shows, kept out of the player's own state (a change redraws only the reflection, not the
+/// player, whose open menus would flicker and drop taps): the player's frames live when they are pixel buffers, as from
+/// hardware decoding and 8-bit software decoding (Georgs, 24 Oct: once a second "is like 2 fps", Netflix's moves with
+/// the picture); otherwise (10-bit software decoding) a picture about once a second, each dissolving into the next.
+/// The glow (`GFGlowView`) reads what it shows at every screen refresh; only the picture's shape redraws the player.
 @MainActor
 @Observable
 final class GFReflection {
-    /// The picture's shape (width over height as shown), nil until a frame tells.
+    @ObservationIgnored private(set) var image: CGImage?
+    /// Changes with every picture, for the dissolve.
+    @ObservationIgnored private(set) var number = 0
+    /// The player's frames are pixel buffers: the mirror shows them.
+    @ObservationIgnored private(set) var isLive = false
+    /// The frame the player shows now, for the glow.
+    @ObservationIgnored var currentFrame: () -> PixelBufferProtocol? = { nil }
+    /// The picture's shape (width over height as shown), nil until a frame tells: the picture stands on the fold with
+    /// its reflection under it (`GFTabletopLayout.picture`).
     private(set) var videoAspect: CGFloat?
+
+    func setLive(_ live: Bool) {
+        guard live != isLive else { return }
+        isLive = live
+        if live { image = nil } // no stale picture shows when the live mirror ends
+    }
+
+    func show(_ next: CGImage?) {
+        image = next
+        number &+= 1
+    }
 
     func setAspect(_ aspect: CGFloat?) {
         guard let aspect, aspect.isFinite, aspect > 0, abs(aspect - (videoAspect ?? 0)) > 0.005 else { return }
@@ -225,31 +242,6 @@ extension View {
 }
 
 extension View {
-    /// The video above the fold, as `gfTabletopArea` places it, after `ignoresSafeArea()`; from iOS 26, down through
-    /// the crease and most of the panel below the fold, that part kept as safe area, so SwiftUI's background extension
-    /// effect mirrors and blurs the playing video into it, every frame (Georgs, 1 Dec: in place of our own glow, which
-    /// copied and blurred frames itself, about once a second for 10-bit software decoding; simulator runs 46553590491
-    /// and 46613833538). `GFVideoReflection` over it tones it down.
-    /// The view keeps one shape whether or not the player is split: a new shape when the fold is read made a new video
-    /// view, which KSPlayer never drew into (run 46546973765: the picture black, sound playing).
-    @ViewBuilder
-    func gfTabletopPicture(_ picture: CGRect?, frames: GFTabletopFrames?) -> some View {
-        #if os(iOS)
-            if #available(iOS 26.0, *) {
-                let below = picture.flatMap { picture in
-                    frames.map { GFTabletopLayout.mirrorDepth(pictureFoot: picture.maxY, panel: $0.panel) }
-                } ?? 0
-                modifier(GFVideoMirror(below: below))
-                    .gfTabletopArea(picture.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width,
-                                                         height: $0.height + below) }, from: .top)
-            } else {
-                ignoresSafeArea().gfTabletopArea(picture, from: .top)
-            }
-        #else
-            ignoresSafeArea().gfTabletopArea(picture, from: .top)
-        #endif
-    }
-
     /// The player's controls across the whole width, as the picture is, on an upright screen with a column at its side
     /// (the iPhone Duo's outer screen: `GFTabletopLayout.controlsUseWholeWidth`). Their own margins keep them off the
     /// edge; the top row leaves the column's top, where the camera is, clear (`GFTabletop.topButtonsOnTheLeft`).
@@ -257,23 +249,6 @@ extension View {
         modifier(GFSideColumnWidth())
     }
 }
-
-#if os(iOS)
-    /// The video with Apple's mirror of it in the band `below` it (`gfTabletopPicture`), kept as safe area; above and
-    /// at the sides the video ignores the screen's safe area as the player's always has. Unsplit (nothing below), the
-    /// video as before: the whole screen, no effect.
-    @available(iOS 26.0, *)
-    private struct GFVideoMirror: ViewModifier {
-        let below: CGFloat
-
-        func body(content: Content) -> some View {
-            content
-                .ignoresSafeArea(edges: below > 0 ? [.top, .horizontal] : .all)
-                .backgroundExtensionEffect(isEnabled: below > 0)
-                .safeAreaPadding(.bottom, below)
-        }
-    }
-#endif
 
 private struct GFSideColumnWidth: ViewModifier {
     func body(content: Content) -> some View {
@@ -459,98 +434,93 @@ private struct GFHingeMoves: ViewModifier {
     }
 }
 
-/// Below the fold, over Apple's mirror of the video (`gfTabletopPicture`): what makes it the glow Netflix draws under
-/// its controls, in Video.js's recreation (videojs.org/blog/iphone-duo-web-development: `opacity: 0.35`, a mask fading
-/// to transparent 80% of the way from the fold). The crease stays black (Georgs, 24 Oct: on Netflix it "faintly starts
-/// only at the top of the bottom screen"); below it black over the mirror from 65% to whole where the reflection has
-/// faded out, which follows the hinge (`GFTabletopLayout.reflectionFadeEnd`). A tap here reaches the player: it brings
-/// the controls back.
+/// Under the split player's crease: a glow of the picture's colours, the way Netflix draws one under its controls. No
+/// Apple API draws it (Apple's iPhone Duo documentation, sessions and frameworks have nothing for it), so this is
+/// Video.js's recreation of Netflix's (videojs.org/blog/iphone-duo-web-development: a tiny copy of each frame,
+/// `scale: 1 -1`, `filter: blur(24px)`, `opacity: 0.35`, a mask fading to transparent 80% of the way from the fold),
+/// done on the tiny picture and shown by one Core Animation layer (`GFGlowView`). The crease above stays black, and the
+/// glow's length follows the hinge (Georgs, 28 Oct, after builds 74 and 75's hand-made mirror: "build it with
+/// documentation that has already proven to work ... something a bit more robust").
 struct GFVideoReflection: View {
-    /// The picture above and this view (the panel), in the whole screen's coordinates.
+    let reflection: GFReflection
+    /// The picture above and this view, in the whole screen's coordinates.
     let picture: CGRect
     let area: CGRect
 
     var body: some View {
-        let crease = max(0, area.minY - picture.maxY)
-        Color.clear
+        Color.black
             .overlay {
                 #if canImport(UIKit)
-                    GFReflectionFade(pictureHeight: picture.height)
+                    // the picture's place across this view, and its size
+                    GFGlowLayer(reflection: reflection, picture: picture.offsetBy(dx: -area.minX, dy: 0))
                         .allowsHitTesting(false)
                 #endif
             }
-            .overlay(alignment: .top) {
-                Color.black.frame(height: crease).offset(y: -crease).allowsHitTesting(false)
-            }
-            .contentShape(Rectangle())
+            .clipped()
+            .contentShape(Rectangle()) // a tap here reaches the player: it brings the controls back
     }
 }
 
 #if canImport(UIKit)
-    private struct GFReflectionFade: UIViewRepresentable {
-        let pictureHeight: CGFloat
+    private struct GFGlowLayer: UIViewRepresentable {
+        let reflection: GFReflection
+        let picture: CGRect
 
-        func makeUIView(context _: Context) -> GFReflectionFadeView {
-            GFReflectionFadeView()
+        func makeUIView(context _: Context) -> GFGlowView {
+            GFGlowView(reflection: reflection)
         }
 
-        func updateUIView(_ view: GFReflectionFadeView, context _: Context) {
-            view.pictureHeight = pictureHeight
+        func updateUIView(_ view: GFGlowView, context _: Context) {
+            view.reflection = reflection
+            view.picture = picture
         }
     }
 
-    /// The fade as one Core Animation gradient, its end moved with the hinge from a display link, with no implicit
-    /// animation: no SwiftUI view is redrawn or animated for it, so nothing it does competes with KSPlayer, which draws
+    /// The glow as one Core Animation layer: its picture (`GFGlowImage`, blurred and faded) set when the player's
+    /// frame changes, its stretch with the hinge set as the layer's transform, from a display link, with no implicit
+    /// animation. No SwiftUI view is redrawn or animated for it, so nothing it does competes with KSPlayer, which draws
     /// the video from the main thread too (Georgs, 29 Oct, on build 82: moving the hinge, the video "starts to stutter"
-    /// and then "speeds up to get back with audio"; build 82 animated the reflection with SwiftUI at every refresh).
-    /// Its display link pauses once the fade has caught up, and wakes when the hinge moves (`GFTabletop.hingeChanged`),
-    /// the panel's size or the picture's height changes: woken every frame for nothing, it took the main thread
-    /// KSPlayer draws on, and held a ProMotion screen at 60 Hz.
-    final class GFReflectionFadeView: UIView {
-        var pictureHeight: CGFloat = 0 {
-            didSet { if pictureHeight != oldValue { wake() } }
+    /// and then "speeds up to get back with audio"; build 82 animated the stretch with SwiftUI at every refresh).
+    final class GFGlowView: UIView {
+        var reflection: GFReflection
+        /// The picture above, across this view.
+        var picture: CGRect = .zero {
+            didSet { if picture != oldValue { placed = nil } }
         }
 
-        /// How quickly the fade catches up with the hinge, which reports at the system's pace: about 1 / `followRate`
-        /// seconds behind it, its steps smoothed.
+        /// Video.js's strength for Netflix's glow.
+        private static let strength: Float = 0.35
+        /// How quickly the stretch catches up with the hinge, which reports at the system's pace: about
+        /// 1 / `followRate` seconds behind it, its steps smoothed.
         private static let followRate: Double = 30
 
-        private let fade = CAGradientLayer()
+        private let glow = CALayer()
+        private let shrinker = GFFrameShrinker()
         private var link: CADisplayLink?
-        private var end: CGFloat?
+        private var shown: CGImage?
+        private var still = -1
+        private var stretch: CGFloat?
         private var lastTick: CFTimeInterval?
-        private var told = false
+        /// The picture and image size the layer was placed for.
+        private var placed: (picture: CGRect, image: CGSize)?
 
-        init() {
+        init(reflection: GFReflection) {
+            self.reflection = reflection
             super.init(frame: .zero)
             isUserInteractionEnabled = false
-            fade.colors = [UIColor.black.withAlphaComponent(1 - GFTabletopLayout.reflectionStrength).cgColor,
-                           UIColor.black.cgColor]
-            fade.startPoint = CGPoint(x: 0.5, y: 0)
-            fade.endPoint = CGPoint(x: 0.5, y: 1)
-            // nothing animates by itself: the fade follows the hinge tick by tick
-            fade.actions = ["endPoint": NSNull(), "bounds": NSNull(), "position": NSNull(), "frame": NSNull()]
-            layer.addSublayer(fade)
-            NotificationCenter.default.addObserver(self, selector: #selector(wake), name: GFTabletop.hingeChanged,
-                                                   object: nil)
+            clipsToBounds = true // the clear border above the fold
+            glow.opacity = Self.strength
+            glow.contentsGravity = .resize
+            glow.magnificationFilter = .linear
+            // nothing animates by itself: the stretch follows the hinge tick by tick
+            glow.actions = ["contents": NSNull(), "transform": NSNull(), "bounds": NSNull(), "position": NSNull(),
+                            "anchorPoint": NSNull()]
+            layer.addSublayer(glow)
         }
 
         @available(*, unavailable)
         required init?(coder _: NSCoder) {
             nil
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            fade.frame = bounds
-            end = nil // a new size takes the hinge's fade at once
-            wake()
-        }
-
-        /// Follows the hinge again, from a standing start (no catch-up step for the time it was paused).
-        @objc private func wake() {
-            lastTick = nil
-            link?.isPaused = false
         }
 
         override func didMoveToWindow() {
@@ -559,46 +529,69 @@ struct GFVideoReflection: View {
             link = nil
             lastTick = nil
             guard window != nil else {
-                end = nil
+                shown = nil
+                glow.contents = nil
+                stretch = nil // back on screen, it takes the hinge's length at once
                 return
             }
-            let fresh = CADisplayLink(target: GFFadeTick(self), selector: #selector(GFFadeTick.tick(_:)))
+            let fresh = CADisplayLink(target: GFGlowTick(self), selector: #selector(GFGlowTick.tick(_:)))
             fresh.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
             fresh.add(to: .main, forMode: .common)
             link = fresh
         }
 
-        /// Each refresh: the fade's end a step nearer the hinge's.
+        /// Each refresh: the newest picture, and the stretch a step nearer the hinge's.
         fileprivate func tick(at now: CFTimeInterval) {
-            let height = bounds.height
-            guard height > 0, pictureHeight > 0 else { return }
-            let target = GFTabletopLayout.reflectionFadeEnd(hingeDegrees: GFTabletop.shared.hingeDegrees,
-                                                            pictureHeight: pictureHeight, panelHeight: height)
-            let elapsed = lastTick.map { min(now - $0, 0.1) } ?? 0
-            lastTick = now
-            var next = end.map { $0 + (target - $0) * CGFloat(1 - exp(-Self.followRate * elapsed)) } ?? target
-            if abs(target - next) < 0.5 { next = target } // settled: no more steps too small to see
-            guard next != end else {
-                link?.isPaused = true // caught up: nothing to do until something wakes it
-                return
-            }
-            end = next
+            let live = reflection.isLive
+            let image = live ? shrinker.image(for: reflection.currentFrame()?.cvPixelBuffer) : reflection.image
+            let number = live ? -1 : reflection.number
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            fade.endPoint = CGPoint(x: 0.5, y: next / height)
-            CATransaction.commit()
-            if !told {
-                told = true
-                GFTabletop.log("reflection: Apple's mirror, faded out \(Int(next)) of \(Int(height)) pt down the panel")
+            defer { CATransaction.commit() }
+            if image !== shown {
+                if !live, number != still, shown != nil, image != nil {
+                    // a still dissolves into the next
+                    let fade = CATransition()
+                    fade.type = .fade
+                    fade.duration = 0.8
+                    fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                    glow.add(fade, forKey: "still")
+                }
+                shown = image
+                still = number
+                glow.contents = image
             }
+            guard let image else { return }
+            place(for: image)
+            let target = GFTabletopLayout.reflectionStretch(hingeDegrees: GFTabletop.shared.hingeDegrees)
+            let elapsed = lastTick.map { min(now - $0, 0.1) } ?? 0
+            lastTick = now
+            var length = stretch.map { $0 + (target - $0) * CGFloat(1 - exp(-Self.followRate * elapsed)) } ?? target
+            if abs(target - length) < 0.001 { length = target } // settled: no more steps too small to see
+            guard length != stretch else { return }
+            stretch = length
+            glow.transform = CATransform3DMakeScale(1, length / GFTabletopLayout.longestStretch, 1)
+        }
+
+        /// The layer across the picture's width, its content's top (the fold's row) at the top of this view, where it
+        /// stays as the hinge stretches the glow.
+        private func place(for image: CGImage) {
+            let size = CGSize(width: image.width, height: image.height)
+            guard placed?.picture != picture || placed?.image != size,
+                  let spot = GFGlowPlace(image: image, picture: picture.size)
+            else { return }
+            placed = (picture: picture, image: size)
+            glow.anchorPoint = CGPoint(x: 0.5, y: spot.contentTop)
+            glow.bounds = CGRect(origin: .zero, size: spot.size)
+            glow.position = CGPoint(x: picture.minX + spot.offset.width + spot.size.width / 2, y: 0)
         }
     }
 
-    /// The display link's target, holding the fade weakly (a display link keeps its target).
-    private final class GFFadeTick: NSObject {
-        weak var view: GFReflectionFadeView?
+    /// The display link's target, holding the glow weakly (a display link keeps its target).
+    private final class GFGlowTick: NSObject {
+        weak var view: GFGlowView?
 
-        init(_ view: GFReflectionFadeView) {
+        init(_ view: GFGlowView) {
             self.view = view
         }
 
@@ -609,22 +602,273 @@ struct GFVideoReflection: View {
     }
 #endif
 
+/// Where the glow's picture goes under the picture above, as long as the longest stretch (the hinge's stretch
+/// shortens it): its content across the picture's width from the top of the panel, its blurred border round it.
+private struct GFGlowPlace {
+    let size: CGSize, offset: CGSize
+    /// Where in the image (top 0, bottom 1) its content starts: the fold's row, which stays put as the hinge stretches.
+    let contentTop: CGFloat
+
+    init?(image: CGImage, picture: CGSize) {
+        let pad = CGFloat(GFGlowImage.padding)
+        let content = CGSize(width: CGFloat(image.width) - 2 * pad, height: CGFloat(image.height) - 2 * pad)
+        guard content.width > 0, content.height > 0, picture.width > 0, picture.height > 0 else { return nil }
+        let across = picture.width / content.width // points a pixel
+        let down = picture.height * GFTabletopLayout.longestStretch / content.height
+        size = CGSize(width: CGFloat(image.width) * across, height: CGFloat(image.height) * down)
+        offset = CGSize(width: -pad * across, height: -pad * down) // the content's top at the top of the panel
+        contentTop = pad / CGFloat(image.height)
+    }
+}
+
+/// The glow's picture: a frame made tiny, upside down (its bottom row first, by the fold), blurred with a clear border
+/// round it so its edges fade too, as a blurred element's do on the web (Video.js's `filter: blur(24px)`), and fading
+/// in from nothing at the fold and out to clear 80% of the way down (Video.js's mask, eased in at the top), by
+/// Accelerate on the tiny picture: the screen then draws the glow with no blur or mask of its own.
+nonisolated enum GFGlowImage {
+    /// Pixels across the picture: "Same shape as the video, just tiny. The blur hides the low resolution." (Video.js)
+    static let width = 64
+    /// The clear border, as far as the blur reaches: a tent 2 x 5 + 1 pixels wide spreads a 64-pixel picture about as
+    /// far as a 24-point blur spreads it across the Duo's panel.
+    static let padding = 5
+
+    /// The glow's picture from a tiny frame's BGRA pixels.
+    static func make(bgra base: UnsafeRawPointer, width: Int, height: Int, rowBytes: Int) -> CGImage? {
+        guard width > 0, height > 0 else { return nil }
+        let pad = padding, outWidth = width + 2 * pad, outHeight = height + 2 * pad, outRow = outWidth * 4
+        var bordered = [UInt8](repeating: 0, count: outRow * outHeight)
+        bordered.withUnsafeMutableBytes { target in
+            guard let start = target.baseAddress else { return }
+            for row in 0 ..< height { // upside down, inside the border, opaque whatever the frame said
+                let line = start + (pad + height - 1 - row) * outRow + pad * 4
+                memcpy(line, base + row * rowBytes, width * 4)
+                for pixel in 0 ..< width { line.storeBytes(of: 255, toByteOffset: pixel * 4 + 3, as: UInt8.self) }
+            }
+        }
+        var blurred = [UInt8](repeating: 0, count: bordered.count)
+        let kernel = UInt32(2 * pad + 1), clear: [UInt8] = [0, 0, 0, 0]
+        let status = bordered.withUnsafeMutableBytes { source in
+            blurred.withUnsafeMutableBytes { target in
+                var input = vImage_Buffer(data: source.baseAddress, height: vImagePixelCount(outHeight),
+                                          width: vImagePixelCount(outWidth), rowBytes: outRow)
+                var output = vImage_Buffer(data: target.baseAddress, height: vImagePixelCount(outHeight),
+                                           width: vImagePixelCount(outWidth), rowBytes: outRow)
+                return vImageTentConvolve_ARGB8888(&input, &output, nil, 0, 0, kernel, kernel, clear,
+                                                   vImage_Flags(kvImageBackgroundColorFill))
+            }
+        }
+        guard status == kvImageNoError else { return nil }
+        fade(&blurred, width: outWidth, contentRows: height, rowBytes: outRow)
+        guard let provider = CGDataProvider(data: Data(blurred) as CFData) else { return nil }
+        return CGImage(width: outWidth, height: outHeight, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: outRow,
+                       space: sRGB, bitmapInfo: bgra, provider: provider, decode: nil, shouldInterpolate: true,
+                       intent: .defaultIntent)
+    }
+
+    /// Dims each row of the blurred picture: nothing at the fold, easing in to whole a quarter of the way down, clear
+    /// 80% of the way down and below (`GFTabletopLayout.glowStrength`; Georgs, 3 Dec: "gradually ease into the
+    /// reflection", where the glow before started whole at the fold, under a hard line). The border above the fold is
+    /// clipped off screen. Premultiplied, so all four bytes scale.
+    private static func fade(_ pixels: inout [UInt8], width: Int, contentRows: Int, rowBytes: Int) {
+        let rows = pixels.count / rowBytes
+        for row in padding ..< rows {
+            let along = (Double(row - padding) + 0.5) / Double(contentRows)
+            let keep = GFTabletopLayout.glowStrength(along: along)
+            guard keep < 1 else { continue }
+            for index in row * rowBytes ..< row * rowBytes + width * 4 {
+                pixels[index] = UInt8((Double(pixels[index]) * keep).rounded())
+            }
+        }
+    }
+
+    /// The glow's picture from a still (10-bit software decoding's).
+    static func make(from image: CGImage) -> CGImage? {
+        guard image.width > 0, image.height > 0 else { return nil }
+        let height = max(2, image.height * width / image.width)
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: sRGB, bitmapInfo: bgra.rawValue)
+        else { return nil }
+        context.interpolationQuality = .medium
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let pixels = context.data else { return nil }
+        return make(bgra: pixels, width: width, height: height, rowBytes: context.bytesPerRow)
+    }
+
+    /// BGRA in memory, alpha premultiplied (opaque frames, a clear border).
+    private static let bgra = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue
+        | CGImageAlphaInfo.premultipliedFirst.rawValue)
+    private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+}
+
+/// The player's frames made into the glow's picture (`GFGlowImage`), shrunk first by VideoToolbox, which reads every
+/// format KSPlayer decodes into (three-plane 4:2:0 and 10-bit among them) and gives HDR the usual colours, on a queue
+/// of its own: the main thread shows the picture and runs the controls, and never waits for it.
+/// The glow shows the newest image made, a tick behind the picture at most.
+nonisolated final class GFFrameShrinker: @unchecked Sendable {
+    /// A frame handed to the queue.
+    private struct Frame: @unchecked Sendable {
+        let buffer: CVPixelBuffer
+    }
+
+    private let queue = DispatchQueue(label: "lv.georgefeder.lume.glow", qos: .userInitiated)
+    /// Guards `latest`, `busy` and `generation`.
+    private let lock = NSLock()
+    private var latest: CGImage?
+    /// A frame is being shrunk: the next waits for a later tick (one at a time).
+    private var busy = false
+    /// Bumped when the frames stop, so an image still being made then is not shown after.
+    private var generation = 0
+    /// The main thread's: the frame last handed over.
+    private var handedOver: CVPixelBuffer?
+    /// The queue's own.
+    private var transfer: VTPixelTransferSession?
+    private var pool: (buffers: CVPixelBufferPool, width: Int, height: Int)?
+    private var told = (made: false, failed: false)
+
+    deinit {
+        if let transfer { VTPixelTransferSessionInvalidate(transfer) }
+    }
+
+    /// The glow's image for the player's frame now: the newest one made, with `frame` handed over to be made next when
+    /// it is new. Nil without a frame.
+    func image(for frame: CVPixelBuffer?) -> CGImage? {
+        guard let frame else {
+            handedOver = nil
+            lock.withLock {
+                latest = nil
+                generation &+= 1
+            }
+            return nil
+        }
+        if frame !== handedOver, let ticket = claim() {
+            handedOver = frame
+            let handed = Frame(buffer: frame)
+            queue.async { [self] in
+                let image = makeImage(from: handed.buffer)
+                lock.withLock {
+                    if let image, ticket == generation { latest = image }
+                    busy = false
+                }
+            }
+        }
+        return lock.withLock { latest }
+    }
+
+    /// The queue for the next frame, with the generation it belongs to, unless it is busy.
+    private func claim() -> Int? {
+        lock.withLock {
+            guard !busy else { return nil }
+            busy = true
+            return generation
+        }
+    }
+
+    /// On `queue`.
+    private func makeImage(from frame: CVPixelBuffer) -> CGImage? {
+        let sourceWidth = CVPixelBufferGetWidth(frame), sourceHeight = CVPixelBufferGetHeight(frame)
+        guard sourceWidth > 0, sourceHeight > 0 else { return nil }
+        let width = GFGlowImage.width, height = max(2, sourceHeight * width / sourceWidth & ~1)
+        if pool?.width != width || pool?.height != height {
+            let attributes: [CFString: Any] = [
+                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+                kCVPixelBufferWidthKey: width,
+                kCVPixelBufferHeightKey: height,
+                kCVPixelBufferIOSurfacePropertiesKey: [CFString: Any]()
+            ]
+            var made: CVPixelBufferPool?
+            CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attributes as CFDictionary, &made)
+            pool = made.map { (buffers: $0, width: width, height: height) }
+        }
+        if transfer == nil {
+            VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &transfer)
+            if let transfer {
+                // keep up with the picture rather than do it best, in the usual colours (an HDR channel's too)
+                VTSessionSetProperty(transfer, key: kVTPixelTransferPropertyKey_RealTime, value: kCFBooleanTrue)
+                VTSessionSetProperty(transfer, key: kVTPixelTransferPropertyKey_DestinationColorPrimaries,
+                                     value: kCVImageBufferColorPrimaries_ITU_R_709_2)
+                VTSessionSetProperty(transfer, key: kVTPixelTransferPropertyKey_DestinationTransferFunction,
+                                     value: kCVImageBufferTransferFunction_ITU_R_709_2)
+            }
+        }
+        var small: CVPixelBuffer?
+        var status: OSStatus = kCVReturnError
+        if let pool, let transfer,
+           CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool.buffers, &small) == kCVReturnSuccess,
+           let small {
+            status = VTPixelTransferSessionTransferImage(transfer, from: frame, to: small)
+        }
+        var image: CGImage?
+        if status == noErr, let small, CVPixelBufferLockBaseAddress(small, .readOnly) == kCVReturnSuccess {
+            if let pixels = CVPixelBufferGetBaseAddress(small) {
+                image = GFGlowImage.make(bgra: pixels, width: CVPixelBufferGetWidth(small),
+                                         height: CVPixelBufferGetHeight(small),
+                                         rowBytes: CVPixelBufferGetBytesPerRow(small))
+            }
+            CVPixelBufferUnlockBaseAddress(small, .readOnly)
+        }
+        tell(image != nil, frame: frame, status: status)
+        return image
+    }
+
+    /// The diagnostic report hears once that the glow works, and once if a frame could not be shrunk (the first sign
+    /// of a broken one on the phone was a silently black reflection).
+    private func tell(_ made: Bool, frame: CVPixelBuffer, status: OSStatus) {
+        guard made ? !told.made : !told.failed else { return }
+        if made { told.made = true } else { told.failed = true }
+        let format = GFEnhancePlan.name(of: CVPixelBufferGetPixelFormatType(frame))
+        let size = "\(CVPixelBufferGetWidth(frame))x\(CVPixelBufferGetHeight(frame))"
+        let text = made ? "glow from \(format) frames, \(size)"
+            : "glow could not shrink a \(format) frame, \(size) (\(status))"
+        Task { @MainActor in GFTabletop.log(text) }
+    }
+}
+
 extension KSPlayerEngineView {
     /// Where the picture goes while the player is split: standing on the fold (`GFTabletopLayout.picture`).
     var gfPicture: CGRect? {
         gfTabletop.map { GFTabletopLayout.picture(in: $0.video, aspect: gfReflection.videoAspect) }
     }
 
-    /// The picture's shape while the player is split (only KSMEPlayer), four times a second, so the picture stands on
-    /// the fold from its first frame and takes a new channel's shape as it starts. Nothing once the player is whole
-    /// again. (The reflection below is Apple's mirror of the video itself: `gfTabletopPicture`.)
+    /// Keeps the reflection going while the player is split (only KSMEPlayer): its frames live when they are on the
+    /// GPU; otherwise the frame on screen about once a second, shrunk off the main thread, only while the stream plays
+    /// in the foreground. Also the picture's shape, four times a second, so the picture stands on the fold from its
+    /// first frame and takes a new channel's shape as it starts. Nothing once the player is whole again.
     func gfFollowReflection() async {
-        guard gfTabletop != nil else { return }
+        guard gfTabletop != nil else {
+            gfReflection.currentFrame = { nil }
+            gfReflection.setLive(false)
+            gfReflection.show(nil)
+            return
+        }
         let coordinator = coordinator
+        gfReflection.currentFrame = { (coordinator.playerLayer?.player as? KSMEPlayer)?.videoOutput?.pixelBuffer }
+        var quarters = 0
         while !Task.isCancelled {
-            let frame = (coordinator.playerLayer?.player as? KSMEPlayer)?.videoOutput?.pixelBuffer
+            let player = coordinator.playerLayer?.player as? KSMEPlayer
+            let frame = player?.videoOutput?.pixelBuffer
             gfReflection.setAspect(frame.flatMap(GFReflection.aspect(of:))) // known before the black cover lifts
+            quarters &+= 1
+            if gfDrawn, let player {
+                if frame?.cvPixelBuffer != nil {
+                    // the mirror follows every frame by itself, and keeps a paused one
+                    gfReflection.setLive(true)
+                } else if quarters % 4 == 1, isPlaying, Self.gfInForeground,
+                          let frame = await player.thumbnailImageAtCurrentTime() {
+                    let small = await Task.detached(priority: .utility) { GFGlowImage.make(from: frame) }.value
+                    guard !Task.isCancelled else { return }
+                    gfReflection.show(small) // the new picture first, then off the live mirror: no stale one between
+                    gfReflection.setLive(false)
+                }
+            }
             try? await Task.sleep(for: .milliseconds(250))
         }
+    }
+
+    private static var gfInForeground: Bool {
+        #if canImport(UIKit)
+            UIApplication.shared.applicationState == .active
+        #else
+            true
+        #endif
     }
 }
