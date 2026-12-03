@@ -215,7 +215,7 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   # opened further: the reflection is shorter
   shoot "$DUO" "$DBID" duo-player-folded -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 \
     -GFDemoStream "$TEST_STREAM"
-  # a few seconds on: Apple's mirror below the fold follows the playing picture (Georgs, 1 Dec)
+  # a few seconds on: the glow below the fold follows the playing picture
   later "$DUO" duo-player-folded
   shoot "$DUO" "$DBID" duo-player-opened -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 125 \
     -GFDemoStream "$TEST_STREAM"
