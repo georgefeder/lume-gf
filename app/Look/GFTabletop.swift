@@ -488,8 +488,8 @@ struct GFVideoReflection: View {
             didSet { if picture != oldValue { placed = nil } }
         }
 
-        /// Video.js's strength for Netflix's glow, at full: a little less as the phone stands up straight
-        /// (`GFTabletopLayout.glowOpacity`).
+        /// Video.js's strength for Netflix's glow, standing upright: less as the phone opens and the upper screen casts
+        /// less of its light on the lower half (`GFTabletopLayout.glowOpacity`).
         private static let strength: Float = 0.35
         /// How quickly the stretch and strength catch up with the hinge, which reports at the system's pace: about
         /// 1 / `followRate` seconds behind it, its steps smoothed.
@@ -517,7 +517,7 @@ struct GFVideoReflection: View {
             glow.magnificationFilter = .linear
             // nothing animates by itself: the stretch follows the hinge tick by tick
             glow.actions = ["contents": NSNull(), "transform": NSNull(), "bounds": NSNull(), "position": NSNull(),
-                            "anchorPoint": NSNull(), "opacity": NSNull()]
+                            "anchorPoint": NSNull(), "opacity": NSNull(), "hidden": NSNull()]
             layer.addSublayer(glow)
         }
 
@@ -583,7 +583,10 @@ struct GFVideoReflection: View {
             if abs(target - length) < 0.001 { length = target } // settled: no more steps too small to see
             guard length != stretch else { return }
             stretch = length
-            glow.transform = CATransform3DMakeScale(1, length / GFTabletopLayout.longestStretch, 1)
+            // opened past where the mirror shows anything: nothing to draw, and no layer squashed to no height
+            let gone = length <= 0
+            if glow.isHidden != gone { glow.isHidden = gone }
+            if !gone { glow.transform = CATransform3DMakeScale(1, length / GFTabletopLayout.longestStretch, 1) }
         }
 
         /// The layer across the picture's width, its content's top (the fold's row) at the top of this view, where it

@@ -41,15 +41,18 @@ nonisolated enum GFTabletopLayout {
 
     /// How long the reflection below the fold is, as a share of the picture's height, at a hinge angle in degrees (0
     /// closed, 180 flat; nil unknown: 1). What a mirror lying where the lower half lies would show of the upper half to
-    /// someone in front of the phone (eye 5 heights of the upper half in front of the fold and 3.75 above the table):
-    /// about as long as the picture when it stands upright, longer as it leans forward, shorter as it opens, gone near
-    /// flat (Georgs, 24 Oct: Netflix's "stretches depending on the hinge, constantly reacts").
+    /// someone in front of the phone (eye 5 heights of the upper half in front of the fold and 3.75 above the table,
+    /// about 37° up as seen from the fold): about as long as the picture when it stands upright, longer as it leans
+    /// forward, shorter as it opens, and nothing once the upper half leans back past the eye's line, about 143° open:
+    /// its mirror image is then behind the fold (Georgs, 24 Oct: Netflix's "stretches depending on the hinge,
+    /// constantly reacts"; 4 Dec, on build 149: unfolding "basically fully, it's still there, which doesn't make
+    /// sense", builds 145 to 149 kept 15% of it to the end).
     static func reflectionStretch(hingeDegrees: Double?) -> CGFloat {
         guard let hingeDegrees else { return 1 }
         let angle = hingeDegrees * .pi / 180
         let eyeOut = 5.0, eyeUp = 3.75
         let reach = eyeOut + eyeUp * (cos(angle) - eyeOut) / (eyeUp + sin(angle))
-        return min(longestStretch, max(0.15, CGFloat(reach)))
+        return min(longestStretch, max(0, CGFloat(reach)))
     }
 
     /// How strong the glow below the fold is along its length (0 at the fold, 1 at its foot), as a share of its full
@@ -68,19 +71,18 @@ nonisolated enum GFTabletopLayout {
     /// Where the glow has faded out, as a share of its length.
     static let glowFadeEnd = 0.8
 
-    /// How strong the whole glow is at a hinge angle in degrees, as a share of its full strength (nil unknown: as
-    /// upright, like the stretch): `uprightGlow` with the upper half standing straight up or leaning forward, where the
-    /// glow is longest, easing back to full by `glowFullFrom` open. Georgs, 3 Dec, on build 148: "the more the phone
-    /// is closer to 90 deg the less slightly opacity ... so it's not as strong so it feels more natural".
+    /// How strong the whole glow is at a hinge angle in degrees, as a share of its strength standing upright (nil
+    /// unknown: as upright, like the stretch): how much of the upper screen's light falls on the lower half, which is
+    /// what lights the glow. For two halves hinged at an angle that share is 1 - sin(angle / 2) (the view factor of two
+    /// long plates sharing an edge; for the Duo's halves, 1.42 times as wide as deep, a simulation gives the same
+    /// within 3%): full upright, about half by 120°, a fifth by 140°, nothing flat. Never stronger than upright, so
+    /// leaning forward keeps Video.js's strength. Georgs, 4 Dec, on build 149 (which did the opposite, softer upright):
+    /// "it should be more precise and like mathematically accurate".
     static func glowOpacity(hingeDegrees: Double?) -> Double {
-        let opened = ((hingeDegrees ?? 90) - 90) / (glowFullFrom - 90)
-        return 1 - (1 - uprightGlow) * (1 - smoothStep(opened))
+        guard let hingeDegrees else { return 1 }
+        let lit = { (degrees: Double) in 1 - sin(min(degrees, 180) * .pi / 360) }
+        return min(1, max(0, lit(hingeDegrees) / lit(90)))
     }
-
-    /// The glow's strength standing upright, as a share of its full strength.
-    static let uprightGlow = 0.7
-    /// The hinge angle in degrees from which the glow is at full strength.
-    static let glowFullFrom = 125.0
 
     /// 0 to 1 with no jump in pace at either end.
     private static func smoothStep(_ value: Double) -> Double {
