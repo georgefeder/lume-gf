@@ -27,6 +27,21 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.split(size: duo, folds: [CGRect(x: 0, y: 600, width: 669, height: 11)]) != nil)
     }
 
+    @Test func `the fold moving with the hinge is measured on the same screen only`() throws {
+        let split = { (size: CGSize, fold: CGRect) in GFTabletopLayout.split(size: size, folds: [fold]) }
+        let shown = try #require(split(duo, CGRect(x: 0, y: 470, width: 669, height: 11)))
+        // the fold region a little wider as the phone opens: 6 pt up at its top, 9 down at its bottom
+        let wider = try #require(split(duo, CGRect(x: 0, y: 464, width: 669, height: 26)))
+        #expect(GFTabletopLayout.foldMove(from: shown, to: wider) == 9)
+        #expect(GFTabletopLayout.foldMove(from: shown, to: shown) == 0)
+        #expect(9 < GFTabletopLayout.foldSlack)
+        // another screen (turned, or another window size) always counts as new
+        let taller = try #require(split(CGSize(width: 669, height: 1000), CGRect(x: 0, y: 470, width: 669, height: 11)))
+        #expect(GFTabletopLayout.foldMove(from: shown, to: taller) == nil)
+        let thin = try #require(split(CGSize(width: 600, height: 951), CGRect(x: 0, y: 470, width: 600, height: 11)))
+        #expect(GFTabletopLayout.foldMove(from: shown, to: thin) == nil)
+    }
+
     @Test func `the picture stands on the fold`() {
         let above = CGRect(x: 0, y: 0, width: 669, height: 470)
         #expect(GFTabletopLayout.picture(in: above, aspect: 2) == CGRect(x: 0, y: 135.5, width: 669, height: 334.5))

@@ -27,6 +27,23 @@ nonisolated enum GFTabletopLayout {
                      panel: CGRect(x: 0, y: fold.maxY, width: size.width, height: size.height - fold.maxY))
     }
 
+    /// How far, in points, the fold's edges may move on the same screen before the player is laid out around them
+    /// again. Apple: "As someone folds and unfolds the device, your layout changes with the division", its updates
+    /// arriving in layout passes. Laying the whole player out at each one can keep the main thread busy, where KSPlayer
+    /// draws the video, and once the video is a second behind the sound KSPlayer drops it to the next keyframe: the
+    /// likely cause of build 150's freeze (Georgs, 4 Dec: moving the hinge past about 100° and back, "the video just
+    /// freezes", and goes on a few seconds after the hinge stops; the live log's "Duo fold:" lines tell).
+    static let foldSlack: CGFloat = 32
+
+    /// How far the fold moved from the split shown to one read now, in points (the edge that moved more), or nil when
+    /// they split different screens (a turn, a new window), which always lays the player out again.
+    static func foldMove(from shown: Split, to read: Split) -> CGFloat? {
+        guard shown.video.origin == read.video.origin, shown.video.width == read.video.width,
+              shown.panel.width == read.panel.width, shown.panel.maxY == read.panel.maxY
+        else { return nil }
+        return max(abs(shown.video.maxY - read.video.maxY), abs(shown.panel.minY - read.panel.minY))
+    }
+
     /// The picture above the fold, standing on it: as big as its shape fits in `video`, centred across, its reflection
     /// starting faintly below the crease (Georgs, 24 Oct, on Netflix's). All of `video` while the shape is unknown.
     static func picture(in video: CGRect, aspect: CGFloat?) -> CGRect {
