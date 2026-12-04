@@ -69,6 +69,7 @@ final class GFTabletop {
         #endif
         guard partlyOpen else { return }
         hingeDegrees = degrees
+        hingeLately = .now
         let tens = degrees.map { Int(($0 / 10).rounded()) }
         guard tens != loggedTens else { return }
         loggedTens = tens
@@ -124,9 +125,11 @@ final class GFTabletop {
     enum Tally {
         /// The main thread, which also draws the video, held up the glow's display link (value: milliseconds).
         case mainThreadHeldUp
-        /// iOS moved the fold region by less than `GFTabletopLayout.foldSlack` and the player kept its layout
-        /// (value: points).
+        /// iOS moved the fold region by less than `GFTabletopLayout.foldSlack` and the player kept its layout until
+        /// the hinge stood still (value: points).
         case foldMoved
+        /// iOS's fold region went for a moment and the player kept its layout until the hinge stood still.
+        case foldGone
         /// KSPlayer dropped video frames to catch up with the sound (value: frames).
         case framesDropped
         /// KSPlayer dropped video packets up to the next keyframe, the picture standing still meanwhile
@@ -140,6 +143,8 @@ final class GFTabletop {
             case .foldMoved:
                 "fold region moved \(count) times, up to \(Int(worst.rounded())) pt; the player kept its layout "
                     + "(hinge \(hinge))"
+            case .foldGone:
+                "fold region gone \(count) times for a moment; the player kept its layout (hinge \(hinge))"
             case .framesDropped:
                 // a few now and then are KSPlayer's usual catching up
                 sum < 10 ? nil : "video dropped \(Int(sum)) frames to catch up with the sound (hinge \(hinge))"
@@ -148,11 +153,20 @@ final class GFTabletop {
                     + "(hinge \(hinge))"
             }
         }
+
+        /// Told only while the hinge moves or just after (`hingeLately`): the main thread and KSPlayer's catching up
+        /// have other causes too, which would fill the live log every few seconds.
+        var onlyWithTheHinge: Bool {
+            self == .mainThreadHeldUp || self == .framesDropped
+        }
     }
 
+    /// When the hinge last reported an angle while the phone was partly open.
+    @ObservationIgnored private var hingeLately: ContinuousClock.Instant?
     @ObservationIgnored private var tallies: [Tally: (count: Int, worst: Double, sum: Double)] = [:]
 
     func tally(_ kind: Tally, _ value: Double) {
+        if kind.onlyWithTheHinge, hingeLately.map({ ContinuousClock.now - $0 > .seconds(10) }) ?? true { return }
         let now = tallies[kind]
         tallies[kind] = ((now?.count ?? 0) + 1, max(now?.worst ?? 0, value), (now?.sum ?? 0) + value)
         guard now == nil else { return }
@@ -417,6 +431,11 @@ private struct GFFoldReader: ViewModifier {
     /// screen's size stays the same. Not by its angle: that reread the player's layout on every degree and the picture
     /// stuttered while the hinge moved (Georgs, 28 Oct, on build 81).
     @State private var hingeMoves = 0
+    /// A fold read that waits for the hinge to stand still (`GFTabletopLayout.waitsForStillHinge`), laid out then.
+    @State private var settling = GFFoldSettling()
+    /// How long the hinge stands still before the fold read last is laid out: as long as `GFTabletop` waits before
+    /// the end of a fold counts.
+    private static let still: Duration = .milliseconds(600)
 
     func body(content: Content) -> some View {
         content
@@ -432,22 +451,40 @@ private struct GFFoldReader: ViewModifier {
                     }
                     Color.clear
                         .onChange(of: split, initial: true) { _, value in
-                            // the fold region moving a little with the hinge: the player keeps its layout, as laying
-                            // it all out again at every step can hold up the main thread, which draws the video too
-                            // (GFTabletopLayout.foldSlack)
-                            if let value, let shown = frames, value.bottomInset == shown.bottomInset,
-                               let moved = GFTabletopLayout.foldMove(from: shown.split, to: value.split),
-                               moved < GFTabletopLayout.foldSlack {
-                                GFTabletop.shared.tally(.foldMoved, Double(moved))
+                            settling.task?.cancel()
+                            settling.task = nil
+                            let told = GFTabletop.describe(folds: folds, size: proxy.size, split: value)
+                            // the fold region moving a little with the hinge, or gone for a moment: the player keeps
+                            // its layout until the hinge stands still, as laying it all out again at every step can
+                            // hold up the main thread, which draws the video too (GFTabletopLayout.foldSlack)
+                            if let shown = frames, (value?.bottomInset ?? shown.bottomInset) == shown.bottomInset,
+                               GFTabletopLayout.waitsForStillHinge(shown: shown.split, read: value?.split,
+                                                                   size: proxy.size) {
+                                if let value,
+                                   let moved = GFTabletopLayout.foldMove(from: shown.split, to: value.split) {
+                                    GFTabletop.shared.tally(.foldMoved, Double(moved))
+                                } else {
+                                    GFTabletop.shared.tally(.foldGone, 1)
+                                }
+                                let laidOut = $frames
+                                settling.task = Task {
+                                    try? await Task.sleep(for: Self.still)
+                                    guard !Task.isCancelled, laidOut.wrappedValue != value else { return }
+                                    laidOut.wrappedValue = value
+                                    GFTabletop.log(told + ", the hinge still")
+                                }
                                 return
                             }
                             frames = value
-                            GFTabletop.log(GFTabletop.describe(folds: folds, size: proxy.size, split: value))
+                            GFTabletop.log(told)
                         }
                         .onChange(of: !folds.isEmpty, initial: true) { _, open in
                             GFTabletop.shared.foldChanged(partlyOpen: open)
                         }
-                        .onDisappear { GFTabletop.shared.readerGone() }
+                        .onDisappear {
+                            settling.task?.cancel()
+                            GFTabletop.shared.readerGone()
+                        }
                 }
                 .ignoresSafeArea()
             }
@@ -465,6 +502,12 @@ private struct GFFoldReader: ViewModifier {
                 .onDisappear { UIDevice.current.endGeneratingDeviceOrientationNotifications() }
             #endif
     }
+}
+
+/// The fold reader's wait for a still hinge.
+@MainActor
+private final class GFFoldSettling {
+    var task: Task<Void, Never>?
 }
 
 /// Counts the hinge's status changes and passes on its angle (iOS 27.1, builds with Xcode 27.1).
@@ -594,6 +637,13 @@ struct GFVideoReflection: View {
             glow.actions = ["contents": NSNull(), "transform": NSNull(), "bounds": NSNull(), "position": NSNull(),
                             "anchorPoint": NSNull(), "opacity": NSNull(), "hidden": NSNull()]
             layer.addSublayer(glow)
+            // back from the app switcher or a call: the time away is no hold-up
+            NotificationCenter.default.addObserver(self, selector: #selector(cameBack),
+                                                   name: UIApplication.didBecomeActiveNotification, object: nil)
+        }
+
+        @objc private func cameBack() {
+            previousTick = nil
         }
 
         @available(*, unavailable)
@@ -622,8 +672,9 @@ struct GFVideoReflection: View {
 
         /// Each refresh: the newest picture, and the stretch and strength a step nearer the hinge's.
         fileprivate func tick(at now: CFTimeInterval) {
-            // three or more refreshes missed (60 a second); not a stay in the background
-            if let previousTick, now - previousTick > 0.05, now - previousTick < 5 {
+            // three or more refreshes missed (60 a second) while the app is on screen
+            if let previousTick, now - previousTick > 0.05, now - previousTick < 2,
+               UIApplication.shared.applicationState == .active {
                 GFTabletop.shared.tally(.mainThreadHeldUp, (now - previousTick) * 1000)
             }
             previousTick = now

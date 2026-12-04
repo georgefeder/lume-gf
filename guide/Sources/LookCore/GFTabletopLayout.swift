@@ -44,6 +44,14 @@ nonisolated enum GFTabletopLayout {
         return max(abs(shown.video.maxY - read.video.maxY), abs(shown.panel.minY - read.panel.minY))
     }
 
+    /// Whether the fold read now waits until the hinge has stood still before the player is laid out to it: the fold
+    /// moved less than `foldSlack` on the same screen, or its region went (nil) while the screen kept its size, as it
+    /// may for a moment while the hinge moves. Anything else, a turn above all, is laid out at once.
+    static func waitsForStillHinge(shown: Split, read: Split?, size: CGSize) -> Bool {
+        guard let read else { return shown.video.width == size.width && shown.panel.maxY == size.height }
+        return (foldMove(from: shown, to: read) ?? foldSlack) < foldSlack
+    }
+
     /// The picture above the fold, standing on it: as big as its shape fits in `video`, centred across, its reflection
     /// starting faintly below the crease (Georgs, 24 Oct, on Netflix's). All of `video` while the shape is unknown.
     static func picture(in video: CGRect, aspect: CGFloat?) -> CGRect {

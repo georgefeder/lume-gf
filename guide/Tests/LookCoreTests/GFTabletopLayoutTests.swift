@@ -42,6 +42,22 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.foldMove(from: shown, to: thin) == nil)
     }
 
+    @Test func `small fold moves and a fold gone for a moment wait for the hinge to stand still`() throws {
+        let split = { (size: CGSize, fold: CGRect) in GFTabletopLayout.split(size: size, folds: [fold]) }
+        let waits = GFTabletopLayout.waitsForStillHinge(shown:read:size:)
+        let shown = try #require(split(duo, CGRect(x: 0, y: 470, width: 669, height: 11)))
+        let near = try #require(split(duo, CGRect(x: 0, y: 464, width: 669, height: 26)))
+        let far = try #require(split(duo, CGRect(x: 0, y: 420, width: 669, height: 11)))
+        #expect(waits(shown, near, duo))
+        #expect(!waits(shown, far, duo))
+        #expect(waits(shown, nil, duo))
+        // turned: the screen is another size, the player is laid out at once
+        let turned = CGSize(width: 951, height: 669)
+        #expect(!waits(shown, nil, turned))
+        let tall = try #require(split(CGSize(width: 669, height: 1000), CGRect(x: 0, y: 470, width: 669, height: 11)))
+        #expect(!waits(shown, tall, CGSize(width: 669, height: 1000)))
+    }
+
     @Test func `the picture stands on the fold`() {
         let above = CGRect(x: 0, y: 0, width: 669, height: 470)
         #expect(GFTabletopLayout.picture(in: above, aspect: 2) == CGRect(x: 0, y: 135.5, width: 669, height: 334.5))
