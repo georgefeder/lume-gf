@@ -42,8 +42,23 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.reflectionStretch(hingeDegrees: 110) < upright)
         let opened = GFTabletopLayout.reflectionStretch(hingeDegrees: 110)
         #expect(GFTabletopLayout.reflectionStretch(hingeDegrees: 130) < opened)
-        #expect(GFTabletopLayout.reflectionStretch(hingeDegrees: 170) == 0.15)
         #expect(GFTabletopLayout.reflectionStretch(hingeDegrees: nil) == 1)
+    }
+
+    @Test func `the reflection is gone once the upper half leans back past the eye's line`() {
+        let stretch = GFTabletopLayout.reflectionStretch(hingeDegrees:)
+        #expect(stretch(140) > 0 && stretch(140) < 0.1)
+        #expect(stretch(145) == 0)
+        #expect(stretch(170) == 0)
+        #expect(stretch(180) == 0)
+        // shorter step by step as it opens, no jump between neighbouring degrees
+        var previous = stretch(90)
+        for degrees in 91 ... 180 {
+            let now = stretch(Double(degrees))
+            #expect(now <= previous)
+            #expect(previous - now < 0.03)
+            previous = now
+        }
     }
 
     @Test func `the glow eases in from nothing at the fold and fades out by 80%`() {
@@ -65,24 +80,23 @@ struct GFTabletopLayoutTests {
         }
     }
 
-    @Test func `the glow is a little softer as the phone stands up straight`() {
+    @Test func `the glow dims with the light the upper screen casts on the lower half`() {
         let share = GFTabletopLayout.glowOpacity(hingeDegrees:)
-        let upright = GFTabletopLayout.uprightGlow
-        #expect(upright > 0.5 && upright < 1) // softer, not gone
-        #expect(abs(share(90) - upright) < 0.000_001)
-        #expect(abs(share(70) - upright) < 0.000_001) // leaning forward: no softer still
-        #expect(share(nil) == share(90)) // unknown: as upright, like the stretch
-        #expect(share(GFTabletopLayout.glowFullFrom) == 1)
-        #expect(share(160) == 1)
-        // brighter step by step as it opens, no jump between neighbouring degrees
+        #expect(abs(share(90) - 1) < 0.000_001)
+        #expect(share(70) == 1) // leaning forward: no stronger than upright
+        #expect(share(nil) == 1) // unknown: as upright, like the stretch
+        #expect(abs(share(120) - 0.457) < 0.01) // 1 - sin 60° over 1 - sin 45°
+        #expect(share(140) < 0.25)
+        #expect(share(180) == 0)
+        #expect(share(190) == 0)
+        // dimmer step by step as it opens, no jump between neighbouring degrees
         var previous = share(90)
-        for degrees in 91 ... 125 {
+        for degrees in 91 ... 180 {
             let now = share(Double(degrees))
-            #expect(now >= previous)
-            #expect(now - previous < 0.03)
+            #expect(now <= previous)
+            #expect(previous - now < 0.03)
             previous = now
         }
-        #expect(share(100) < 1)
     }
 
     @Test func `the controls take the whole width beside the front screen's side column, and only there`() {
