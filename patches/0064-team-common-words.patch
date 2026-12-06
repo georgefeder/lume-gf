@@ -1,0 +1,158 @@
+diff --git a/Lume/Services/Sports/SportsChannelResolver.swift b/Lume/Services/Sports/SportsChannelResolver.swift
+index d6f0c1b..cd4f43c 100644
+--- a/Lume/Services/Sports/SportsChannelResolver.swift
++++ b/Lume/Services/Sports/SportsChannelResolver.swift
+@@ -471,6 +471,8 @@ nonisolated enum SportsChannelResolver {
+         var best: EPGHit?
+         for candidate in candidates {
+             guard candidate.start >= windowStart, candidate.start <= windowEnd else { continue }
++            // Lume GF: a programme over well before kick-off is neither the game nor its build-up.
++            guard candidate.end > kickoff.addingTimeInterval(-SportsMatcher.gfEndedBeforeKickoff) else { continue }
+             let title = candidate.normalizedTitle
+             let subtitle = candidate.normalizedSubtitle
+             let description = candidate.normalizedDescription
+diff --git a/Lume/Services/Sports/SportsMatcher.swift b/Lume/Services/Sports/SportsMatcher.swift
+index 6155e58..80d4ea6 100644
+--- a/Lume/Services/Sports/SportsMatcher.swift
++++ b/Lume/Services/Sports/SportsMatcher.swift
+@@ -91,6 +91,7 @@ nonisolated enum SportsMatcher {
+         var best: SportMatch?
+         for candidate in candidates {
+             guard candidate.start >= windowStart, candidate.start <= windowEnd else { continue }
++            guard candidate.end > fixture.startDate.addingTimeInterval(-gfEndedBeforeKickoff) else { continue }
+ 
+             let title = normalize(candidate.title)
+             let subtitle = normalize(candidate.subtitle)
+@@ -192,11 +193,56 @@ nonisolated enum SportsMatcher {
+ 
+         var result: Set<String> = []
+         for name in names {
+-            result.formUnion(tokens(forName: name))
++            result.formUnion(gfTeamTokens(forName: name))
+         }
+         return result
+     }
+ 
++    /// Lume GF: a team's tokens without the everyday words a name shares with any programme ("New" of New Orleans,
++    /// "Green" of Green Bay: a Disney Junior episode "New Horse on the Block; The Green-Eyed Monster" matched Packers
++    /// @ Saints, 6 Dec 2026). Such a word counts only next to its neighbour in the name ("green bay", "new orleans",
++    /// "man city", "dc united"); a one-word name (an alias such as "City") is kept as it is.
++    static func gfTeamTokens(forName name: String) -> Set<String> {
++        let words = normalize(name).split(separator: " ").map(String.init)
++        guard words.count > 1, words.contains(where: gfCommonWords.contains) else { return tokens(forName: name) }
++        var result = tokens(forName: name).filter { !gfCommonWords.contains($0) }
++        // "D.C. United" folds to "d c united"; a guide may write "DC United", so initials are paired joined too.
++        for spelling in [words, gfJoiningInitials(words)] {
++            for index in spelling.indices.dropLast() {
++                let pair = (spelling[index], spelling[index + 1])
++                guard gfCommonWords.contains(pair.0) || gfCommonWords.contains(pair.1) else { continue }
++                result.insert(pair.0 + " " + pair.1)
++            }
++        }
++        return result
++    }
++
++    /// Runs of one-letter words joined into one ("d c united" → "dc united").
++    static func gfJoiningInitials(_ words: [String]) -> [String] {
++        var joined: [String] = []
++        var previousWasInitial = false
++        for word in words {
++            let isInitial = word.count == 1
++            if isInitial, previousWasInitial, let last = joined.popLast() {
++                joined.append(last + word)
++            } else {
++                joined.append(word)
++            }
++            previousWasInitial = isInitial
++        }
++        return joined
++    }
++
++    /// Everyday words in team names that alone say nothing about the team. Folded, as `normalize` writes them.
++    static let gfCommonWords: Set<String> = [
++        "new", "old", "green", "city", "bay", "man", "the", "and", "san", "los", "las", "state", "golden", "royal",
++        "red", "blue", "white", "black", "north", "south", "east", "west", "united", "town", "county", "saint", "lake",
++        "port", "fort"
++    ]
++
++    /// Lume GF: a programme that ended more than this before kick-off is not the game (nor its build-up).
++    static let gfEndedBeforeKickoff: TimeInterval = 15 * 60
++
+     /// Distinctive tokens for a single name string: folded, split on word
+     /// boundaries, generic affixes and very short tokens dropped. Falls back to
+     /// the longer raw tokens when filtering would leave nothing.
+diff --git a/LumeTests/Services/SportsMatcherTests.swift b/LumeTests/Services/SportsMatcherTests.swift
+index 10dc4f5..680ec81 100644
+--- a/LumeTests/Services/SportsMatcherTests.swift
++++ b/LumeTests/Services/SportsMatcherTests.swift
+@@ -90,6 +90,70 @@ struct SportsMatcherTests {
+         #expect(!shortAbbr.contains("jv"))
+     }
+ 
++    // MARK: - Lume GF: everyday words in team names
++
++    @Test func `everyday words of a team name count only beside their neighbour`() {
++        let packers = SportsMatcher.tokens(for: team("Green Bay Packers", short: "Packers"), aliases: noAliases)
++        #expect(packers.contains("packers"))
++        #expect(packers.contains("green bay"))
++        #expect(!packers.contains("green"))
++        let saints = SportsMatcher.tokens(for: team("New Orleans Saints", short: "Saints"), aliases: noAliases)
++        #expect(saints.contains("new orleans"))
++        #expect(saints.contains("orleans"))
++        #expect(!saints.contains("new"))
++        let city = SportsMatcher.tokens(for: team("Manchester City", short: "Man City"), aliases: noAliases)
++        #expect(city.contains("manchester"))
++        #expect(city.contains("man city"))
++        #expect(!city.contains("city"))
++        #expect(!city.contains("man"))
++        let dc = SportsMatcher.tokens(for: team("D.C. United"), aliases: noAliases)
++        #expect(dc.contains("dc united"))
++        #expect(!dc.contains("united"))
++        #expect(SportsMatcher.tokens(for: team("Athletic Club"), aliases: noAliases).contains("athletic"))
++    }
++
++    @Test func `a cartoon whose episode title holds New and Green is not Packers at Saints`() {
++        let fixture = SportsFixture(
++            id: "nfl-gb-no",
++            leagueId: "espn:football/nfl",
++            leagueName: "NFL",
++            leagueAbbreviation: "NFL",
++            startDate: kickoff,
++            status: SportsFixtureStatus(state: .scheduled),
++            home: SportsCompetitor(team: team("New Orleans Saints", short: "Saints")),
++            away: SportsCompetitor(team: team("Green Bay Packers", short: "Packers"))
++        )
++        let cartoon = candidate(
++            "Sofia het Prinsesje: Koninklijke Magie",
++            subtitle: "New Horse on the Block; The Green-Eyed Monster",
++            channel: "veronica",
++            startOffset: -30 * 60
++        )
++        #expect(SportsMatcher.bestMatch(for: fixture, in: [cartoon], aliases: noAliases) == nil)
++        let game = candidate("Live NFL", subtitle: "Packers @ Saints", channel: "tennis", startOffset: -15 * 60)
++        #expect(SportsMatcher.bestMatch(for: fixture, in: [cartoon, game], aliases: noAliases)?.channelId == "tennis")
++        let byCity = candidate("NFL: Green Bay at New Orleans", channel: "nfl")
++        #expect(SportsMatcher.bestMatch(for: fixture, in: [byCity], aliases: noAliases)?.channelId == "nfl")
++    }
++
++    @Test func `a programme that ended well before kick-off is not the game`() {
++        let over = EPGProgramCandidate(
++            channelId: "early",
++            title: "Arsenal v Chelsea",
++            start: kickoff.addingTimeInterval(-7000),
++            end: kickoff.addingTimeInterval(-5400)
++        )
++        let buildUp = EPGProgramCandidate(
++            channelId: "build-up",
++            title: "Arsenal v Chelsea: Build-up",
++            start: kickoff.addingTimeInterval(-3600),
++            end: kickoff.addingTimeInterval(-600)
++        )
++        let match = fixture(home: "Arsenal", away: "Chelsea")
++        #expect(SportsMatcher.bestMatch(for: match, in: [over], aliases: noAliases) == nil)
++        #expect(SportsMatcher.bestMatch(for: match, in: [over, buildUp], aliases: noAliases)?.channelId == "build-up")
++    }
++
+     // MARK: - Matching
+ 
+     @Test func `matches a program naming both teams in the window`() throws {
