@@ -1,0 +1,89 @@
+diff --git a/Lume/Models/Playlist.swift b/Lume/Models/Playlist.swift
+index 24faef4..a87c57f 100644
+--- a/Lume/Models/Playlist.swift
++++ b/Lume/Models/Playlist.swift
+@@ -284,6 +284,23 @@ nonisolated enum PlaylistStreamFormat: String, CaseIterable, Identifiable, Codab
+         components.path = String(live.stem) + "." + other.rawValue
+         return components.url
+     }
++
++    /// Lume GF: the output profile on Georgs' server that plays through AirPlay: a progressive picture and AAC sound.
++    /// Many channels are interlaced H.264 with MP2 sound, which Apple's player shows over AirPlay as a black picture
++    /// with no sound. The server converts only for viewers who ask, and it is costly, so only AirPlay asks (Oracle
++    /// Admin, 6 Dec 2026).
++    static let gfAirPlayProfile = "3"
++
++    /// Lume GF: an Xtream live URL asking the server for `gfAirPlayProfile`, or nil for any other URL.
++    static func gfForAirPlay(_ url: URL) -> URL? {
++        guard gfOtherContainer(of: url) != nil,
++              var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
++        else { return nil }
++        var items = (components.queryItems ?? []).filter { $0.name != "output_profile" }
++        items.append(URLQueryItem(name: "output_profile", value: gfAirPlayProfile))
++        components.queryItems = items
++        return components.url
++    }
+ }
+ 
+ nonisolated extension URLComponents {
+diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
+index b939470..cfa7d15 100644
+--- a/Lume/Views/Player/FullScreenPlayerView.swift
++++ b/Lume/Views/Player/FullScreenPlayerView.swift
+@@ -426,11 +426,25 @@ struct FullScreenPlayerView: View {
+         case .pending: return nil
+         case .notSourced: break
+         }
+-        guard StalkerLink.isPlaceholder(activeMedia.url) else { return gfAsTS(activeMedia) }
++        guard StalkerLink.isPlaceholder(activeMedia.url) else { return gfForAirPlay(gfAsTS(activeMedia)) }
+         guard let resolvedMedia, resolvedMedia.id == activeMedia.id else { return nil }
+         return resolvedMedia
+     }
+ 
++    /// Lume GF: while Apple's player sends a live channel over AirPlay, the channel comes in the server's AirPlay
++    /// profile (`PlaylistStreamFormat.gfAirPlayProfile`); starting or stopping AirPlay opens it afresh (`playerView`).
++    private func gfForAirPlay(_ media: PlayableMedia) -> PlayableMedia {
++        guard gfAirPlayProfile, media.isLive, media.gfCatchup == nil,
++              let url = PlaylistStreamFormat.gfForAirPlay(media.url)
++        else { return media }
++        return media.replacingURL(url)
++    }
++
++    /// Lume GF: AirPlay is on and Apple's player plays the channel.
++    private var gfAirPlayProfile: Bool {
++        castService.isAirPlayActive && engine == .avPlayer
++    }
++
+     /// Lume GF: `media` at its TS address while the first engine retries it so (`gfTSRetry`).
+     private func gfAsTS(_ media: PlayableMedia) -> PlayableMedia {
+         guard let retry = gfTSRetry, retry.mediaID == media.id, retry.engineAttempt == engineAttempt,
+@@ -491,7 +505,8 @@ struct FullScreenPlayerView: View {
+             castingSurface
+         } else if let media = displayMedia {
+             engineView(for: media)
+-                .id(gfTSRetry.map { "\($0.mediaID) \($0.engineAttempt)" }) // Lume GF: a fresh engine for the TS retry
++                // Lume GF: a fresh engine for the TS retry, and when AirPlay starts or stops (the AirPlay profile)
++                .id("\(gfTSRetry.map { "\($0.mediaID) \($0.engineAttempt)" } ?? "") \(gfAirPlayProfile && media.isLive)")
+         } else if JellyfinSourceResolver.itemId(for: activeMedia) != nil {
+             sourcePhaseView
+         } else if resolveError != nil {
+diff --git a/LumeTests/Models/PlaylistStreamFormatTests.swift b/LumeTests/Models/PlaylistStreamFormatTests.swift
+index 6cd3df9..ed496c7 100644
+--- a/LumeTests/Models/PlaylistStreamFormatTests.swift
++++ b/LumeTests/Models/PlaylistStreamFormatTests.swift
+@@ -116,6 +116,15 @@ struct PlaylistStreamFormatTests {
+         #expect(PlaylistStreamFormat.gfOtherContainer(of: URL(string: "http://example.com/movie/u/p/1.mp4")!) == nil)
+     }
+ 
++    @Test func `AirPlay asks the server for its AirPlay profile, once, on live Xtream addresses only`() {
++        let hls = URL(string: "http://example.com:8080/live/u/p/555.m3u8")!
++        #expect(PlaylistStreamFormat.gfForAirPlay(hls)?.absoluteString == "http://example.com:8080/live/u/p/555.m3u8?output_profile=3")
++        let asked = URL(string: "http://example.com:8080/live/u/p/555.ts?token=1&output_profile=3")!
++        #expect(PlaylistStreamFormat.gfForAirPlay(asked)?.absoluteString == "http://example.com:8080/live/u/p/555.ts?token=1&output_profile=3")
++        #expect(PlaylistStreamFormat.gfForAirPlay(URL(string: "http://cdn.example.com/hls/news/video.m3u8")!) == nil)
++        #expect(PlaylistStreamFormat.gfForAirPlay(URL(string: "http://example.com/movie/u/p/1.mp4")!) == nil)
++    }
++
+     @Test func `automatic keeps HLS when no usable container is allowed`() {
+         let stream = LiveStream(id: "l-10", streamId: 555, name: "Test Channel")
+         let url = makeClient().buildLiveStreamURL(for: stream, playlist: makePlaylist(allowed: ["rtmp"]))
