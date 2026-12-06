@@ -14,6 +14,18 @@ nonisolated struct GFSportsChannelFacts: Codable, Hashable, Sendable {
     var picture: Int
     /// The channel's name holds a broadcaster ESPN lists for the game (mostly US networks: "NBC", "NBA TV").
     var namedBroadcaster: Bool
+    /// The server's last probe found no picture or a holding screen (`GFServerChannelFacts.ok` false), outside an
+    /// event channel, which shows one until its game starts.
+    var dead = false
+    /// The measured frame rate (`GFServerChannelFacts.motion`): 2 smooth (45 fps and up), 1 usual or not measured, 0
+    /// under 20.
+    var motion = 1
+    /// Not measured as interlaced.
+    var progressive = true
+    /// The channel's country (from the server) is the device's region: among English feeds, the home one first.
+    var local = false
+    /// The channel's place inside its category on the server (1 = best known); nil when not known.
+    var rank: Int? = nil
 
     /// Nothing known: Lume's own order decides.
     static let unknown = GFSportsChannelFacts(onAirAtStart: true, language: 0, picture: 1, namedBroadcaster: false)
@@ -26,13 +38,24 @@ nonisolated struct GFSportsChannelFacts: Codable, Hashable, Sendable {
 nonisolated enum GFSportsChannelOrder {
     /// Whether `lhs` goes before `rhs` on their facts; nil when the facts don't tell them apart.
     ///
-    /// On air at the start first: every programme running at kick-off counts the same, so a build-up show that runs
-    /// into the match isn't pushed down, and one that ends before it is. Then English, then the picture, then a
-    /// broadcaster ESPN names.
+    /// A dead channel last (the server's probe saw no picture), whatever its guide says. Then on air at the start:
+    /// every programme running at kick-off counts the same, so a build-up show that runs into the match isn't pushed
+    /// down, and one that ends before it is. Then English, the picture, a smooth frame rate, progressive over
+    /// interlaced, the home country's feed, the server's place in its category, and a broadcaster ESPN names.
     static func precedes(_ lhs: GFSportsChannelFacts, _ rhs: GFSportsChannelFacts) -> Bool? {
+        if lhs.dead != rhs.dead { return rhs.dead }
         if lhs.onAirAtStart != rhs.onAirAtStart { return lhs.onAirAtStart }
         if lhs.language != rhs.language { return lhs.language > rhs.language }
         if lhs.picture != rhs.picture { return lhs.picture > rhs.picture }
+        if lhs.motion != rhs.motion { return lhs.motion > rhs.motion }
+        if lhs.progressive != rhs.progressive { return lhs.progressive }
+        if lhs.local != rhs.local { return lhs.local }
+        switch (lhs.rank, rhs.rank) {
+        case let (left?, right?) where left != right: return left < right
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: break
+        }
         if lhs.namedBroadcaster != rhs.namedBroadcaster { return lhs.namedBroadcaster }
         return nil
     }
@@ -46,10 +69,11 @@ nonisolated enum GFSportsLanguage {
     static let other = -1
 
     /// The language for one matched programme: what its guide line says ("English commentary", "[ENG]"), else what
-    /// the channel says (`channelVerdict`, from `ofChannel`).
-    static func verdict(programme: String?, channelVerdict: Int) -> Int {
+    /// the server measured (`server`, from `ofServerCode`), else what the channel says (`channelVerdict`, from
+    /// `ofChannel`).
+    static func verdict(programme: String?, server: Int? = nil, channelVerdict: Int) -> Int {
         if let programme, let said = ofProgramme(programme) { return said }
-        return channelVerdict
+        return server ?? channelVerdict
     }
 
     /// The channel's own language: its name's, else its category's, else unknown.

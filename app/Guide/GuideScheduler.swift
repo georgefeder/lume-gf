@@ -134,6 +134,7 @@ final class GuideScheduler {
         GFLiveLog.shared.appActive(isActive)
         GFLiveLog.note("app launched\(isActive ? "" : " in the background")")
         if isActive { armTimer() }
+        refreshChannelFacts()
     }
 
     func scenePhaseChanged(to phase: ScenePhase) {
@@ -145,6 +146,7 @@ final class GuideScheduler {
             guard launched else { return } // the launch task runs the first check
             EPGSyncService.shared.syncIfDue()
             armTimer()
+            refreshChannelFacts()
         case .background:
             isActive = false
             GFLiveLog.note("app left the screen")
@@ -182,6 +184,14 @@ final class GuideScheduler {
         if isActive { armTimer() }
         submitBackgroundRefresh()
         GFShowReminders.rescheduleSoon() // the followed shows' airings may have moved
+        refreshChannelFacts()
+    }
+
+    /// The server's channel facts for the game sheet's order (GFChannelFactsStore), with the app open only: due at
+    /// most hourly, so the launch, the app coming back and each guide check ask, and a background wake never does.
+    private func refreshChannelFacts() {
+        guard isActive, let container else { return }
+        GFChannelFactsStore.shared.refreshIfDue(container: container)
     }
 
     /// While the app is open, check again when the next check is due (at least a minute, at most an hour away).
