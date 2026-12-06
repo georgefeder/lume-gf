@@ -107,6 +107,17 @@ struct GFSportsChannelOrderTests {
         #expect(programme("Turkish Airlines EuroLeague: Real Madrid v Fenerbahce") == nil)
         #expect(programme("ENG v AUS: 1st Test, Day 1") == nil)
         #expect(programme("German Grand Prix") == nil)
+        // Words that are also country codes: Norway, Tuvalu, Sudan
+        #expect(programme("No commentary") == nil)
+        #expect(programme("TV feed") == nil)
+        #expect(programme("SD feed") == nil)
+    }
+
+    @Test func `picture tags and common words in brackets are not countries`() {
+        #expect(language("Sky Sports Premier League (SD)") == 0)
+        #expect(language("Sky Sports Premier League (SD)", category: "🇬🇧 UK | Sports") == 1)
+        #expect(language("Sky Sports Racing (TV)") == 0)
+        #expect(language("Sky Sport Uno (IT)") == -1)
     }
 
     @Test func `the guide line wins over the channel's own name`() {

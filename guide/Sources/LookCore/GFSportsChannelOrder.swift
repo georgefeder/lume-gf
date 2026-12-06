@@ -71,7 +71,9 @@ nonisolated enum GFSportsLanguage {
             let previous = index > 0 ? words[index - 1] : nil
             guard next.map(soundWords.contains) == true || previous == "in" else { continue }
             if let said = languageWords[word] { return said }
-            if next.map(soundWords.contains) == true, let said = ofCode(word, lexicon: lexicon) { return said }
+            if next.map(soundWords.contains) == true, let said = ofCode(word, lexicon: lexicon, strict: true) {
+                return said
+            }
         }
         return nil
     }
@@ -114,9 +116,12 @@ nonisolated enum GFSportsLanguage {
         return english.isEmpty ? other : nil
     }
 
-    /// A two- or three-letter code ("uk", "eng", "ar", "ger") as a language, through search's code table.
-    static func ofCode(_ code: String, lexicon: GFSearchLexicon) -> Int? {
+    /// A two- or three-letter code ("uk", "eng", "ar", "ger") as a language, through search's code table. `strict`
+    /// is for a code that isn't where a name puts its country (in brackets, before "commentary"): there a two-letter
+    /// code counts only from `bracketCodes`, as "No commentary", "TV feed" and "(SD)" are not Norway, Tuvalu, Sudan.
+    static func ofCode(_ code: String, lexicon: GFSearchLexicon, strict: Bool = false) -> Int? {
         guard (2 ... 3).contains(code.utf8.count) else { return nil }
+        if strict, code.utf8.count == 2, !bracketCodes.contains(code) { return nil }
         if let said = extraCodes[code] { return said }
         guard let concept = lexicon.codes[code] else { return nil }
         return ofCountries([String(concept.dropFirst())])
@@ -166,7 +171,7 @@ nonisolated enum GFSportsLanguage {
                     let words = GFSearchText.words(segment)
                     if words.count == 1 {
                         if let said = languageWords[words[0]] { return said }
-                        if let said = ofCode(words[0], lexicon: lexicon) { return said }
+                        if let said = ofCode(words[0], lexicon: lexicon, strict: true) { return said }
                     }
                 }
                 inside = nil
@@ -181,6 +186,14 @@ nonisolated enum GFSportsLanguage {
 
     static let englishCountries: Set<String> = ["gb", "us", "ie", "au", "nz", "ca", "za", "jm"]
     static let mixedCountries: Set<String> = ["in"]
+
+    /// The two-letter codes read in brackets or before "commentary": countries IPTV lists name that way, none of them
+    /// a common English word or a picture tag.
+    static let bracketCodes: Set<String> = [
+        "uk", "gb", "us", "en", "ie", "au", "ca", "nz", "za", "de", "fr", "es", "it", "pt", "br", "pl", "nl", "tr",
+        "ru", "ar", "gr", "ro", "hu", "cz", "se", "dk", "fi", "lv", "lt", "ee", "ua", "il", "mx", "rs", "hr", "bg", "sk",
+        "si", "al", "ch", "jp", "kr", "cn"
+    ]
 
     /// Codes IPTV lists use that search's country table reads otherwise or not at all.
     static let extraCodes: [String: Int] = ["ara": other, "arb": other]

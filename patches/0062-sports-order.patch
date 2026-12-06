@@ -169,10 +169,10 @@ index ff72555..8b2b465 100644
          return abs(lhs.start.timeIntervalSince(kickoff)) < abs(rhs.start.timeIntervalSince(kickoff))
      }
 diff --git a/Lume/Services/Sports/SportsSyncService.swift b/Lume/Services/Sports/SportsSyncService.swift
-index 20ccb28..4d05fc3 100644
+index 20ccb28..6d92140 100644
 --- a/Lume/Services/Sports/SportsSyncService.swift
 +++ b/Lume/Services/Sports/SportsSyncService.swift
-@@ -119,6 +119,20 @@ final class SportsSyncService {
+@@ -119,6 +119,23 @@ final class SportsSyncService {
      /// keeps the poll going. Beyond this the month refresh owns it; the bound
      /// keeps a fixture the provider dropped from polling forever.
      static let overdueLookback: TimeInterval = 3 * 24 * 60 * 60
@@ -181,6 +181,9 @@ index 20ccb28..4d05fc3 100644
 +    /// zone) and stayed "live" for good (Georgs, 6 Dec 2026: Heat v Thunder from 22 Nov, "1st quarter"). Its day is
 +    /// asked again until ESPN closes it out or no longer lists it there (`refreshDays`).
 +    static let liveLookback: TimeInterval = 30 * 24 * 60 * 60
++    /// Lume GF: how old an overdue fixture must be before its own day not listing it drops it (`refreshDays`): past
++    /// any one game, and past a day filed in another calendar than ESPN's usual US Eastern one.
++    static let staleDropAge: TimeInterval = 7 * 24 * 60 * 60
 +    /// Lume GF: the calendar ESPN files its scoreboard days in, US Eastern for every league (checked 6 Dec 2026: the
 +    /// NBA's 4 Dec holds the 00:00Z and 02:30Z games of the 5th, Liga MX's 29 Nov its 01:07Z and 03:00Z games). A
 +    /// device's own calendar asked for the wrong day: the day after for a late US game, and east of UTC (Latvia, the UK
@@ -193,7 +196,7 @@ index 20ccb28..4d05fc3 100644
      /// How many leagues refresh at once — ESPN, not the capped provider host.
      private static let maxConcurrentLeagueRefreshes = 4
  
-@@ -287,7 +301,9 @@ final class SportsSyncService {
+@@ -287,7 +304,9 @@ final class SportsSyncService {
      /// left to the month refresh.
      nonisolated static func isOverdue(_ fixture: SportsFixture, now: Date) -> Bool {
          switch fixture.status.state {
@@ -204,7 +207,7 @@ index 20ccb28..4d05fc3 100644
              fixture.startDate <= now && fixture.startDate > now.addingTimeInterval(-overdueLookback)
          case .final, .postponed:
              false
-@@ -297,7 +313,8 @@ final class SportsSyncService {
+@@ -297,7 +316,8 @@ final class SportsSyncService {
      /// The calendar days the live poll fetches: the day of every overdue fixture.
      /// Empty when nothing is live or overdue, so an idle hub costs no requests.
      /// Sorted and unique so a day is never fetched twice per pass.
@@ -214,7 +217,7 @@ index 20ccb28..4d05fc3 100644
          let overdue = fixtures.lazy.filter { isOverdue($0, now: now) }.map { calendar.startOfDay(for: $0.startDate) }
          return Array(Set(overdue)).sorted()
      }
-@@ -459,29 +476,40 @@ final class SportsSyncService {
+@@ -459,29 +479,45 @@ final class SportsSyncService {
      private func refreshDays(leagueIds: [String], days: [Date]) async {
          guard let provider, !days.isEmpty else { return }
          let leagues = leagueIds.compactMap { SportsCatalog.league(id: $0) }
@@ -251,16 +254,35 @@ index 20ccb28..4d05fc3 100644
              for fixture in fetched {
                  byId[fixture.id] = fixture
              }
-+            // Lume GF: an overdue fixture its own day no longer lists was moved or dropped by ESPN; kept, it would be
-+            // polled (and shown live) until `liveLookback` runs out. The month refresh brings a moved one back.
-+            let fetchedIds = Set(fetched.map(\.id))
-+            byId = byId.filter { id, fixture in
-+                fetchedIds.contains(id) || !Self.isOverdue(fixture, now: now)
-+                    || !result.days.contains(Self.espnCalendar.startOfDay(for: fixture.startDate))
++            // Lume GF: an overdue fixture a week old that its own day no longer lists was moved or dropped by ESPN;
++            // kept, it would be polled (and shown live) until `liveLookback` runs out. The month refresh brings a
++            // moved one back. Not for tennis or racing, whose events run over many days.
++            let spansDays = SportsCatalog.league(id: leagueId).map { $0.isTennis || $0.sport == "racing" } ?? true
++            if !spansDays {
++                let fetchedIds = Set(fetched.map(\.id))
++                let staleBefore = now.addingTimeInterval(-Self.staleDropAge)
++                byId = byId.filter { id, fixture in
++                    fetchedIds.contains(id) || !Self.isOverdue(fixture, now: now) || fixture.startDate > staleBefore
++                        || !result.days.contains(Self.espnCalendar.startOfDay(for: fixture.startDate))
++                }
 +            }
              snapshot.fixtures = Array(byId.values)
              await publish(snapshot, for: leagueId)
              updated = true
+diff --git a/LumeTests/Services/ESPNClientTests.swift b/LumeTests/Services/ESPNClientTests.swift
+index 30132d8..784878f 100644
+--- a/LumeTests/Services/ESPNClientTests.swift
++++ b/LumeTests/Services/ESPNClientTests.swift
+@@ -175,7 +175,8 @@ struct ESPNClientTests {
+                     "logos": [{"href": "https://a/bvb.png", "rel": ["full", "default"]}]}}
+         ]}]}]}
+         """
+-        StubURLProtocol.register(host: siteHost, query: (name: "limit", value: "1000"), response: .init(body: body))
++        // Lume GF: by path, as scoreboards now carry limit=1000 too and the routes are shared across tests.
++        StubURLProtocol.register(host: siteHost, pathSuffix: "/soccer/ger.1/teams", response: .init(body: body))
+         let client = ESPNClient(session: StubURLProtocol.makeSession())
+ 
+         let teams = try await client.teams(league: soccerLeague())
 diff --git a/LumeTests/Services/SportsSyncServiceTests.swift b/LumeTests/Services/SportsSyncServiceTests.swift
 index 8d111a8..b7c5c71 100644
 --- a/LumeTests/Services/SportsSyncServiceTests.swift
