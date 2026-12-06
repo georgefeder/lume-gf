@@ -10,7 +10,9 @@
     enum GFCarPlayCatalog {
         /// Set at launch (LumeApp.init), before any scene can connect.
         static var catalogContainer: ModelContainer?
-        static var cloudContainer: ModelContainer?
+        /// The store the profiles are read from: the one the sync in use mirrors into (iCloud's, or Lume Cloud's since
+        /// Lume GF offers it), asked each time, as a switch of sync moves it. Set at launch with the catalog.
+        static var profileStore: @MainActor () -> ModelContainer? = { nil }
 
         /// One row: what the list shows and what playing it needs. Built on the main actor from a fetch and never
         /// holds the model object, so a sync that replaces the channel underneath can't leave a list on a deleted row.
@@ -156,10 +158,10 @@
         /// child's, so the car shows less rather than a locked group.
         private static var activeProfileIsChild: Bool {
             guard let id = ActiveProfileStore.current else { return false }
-            guard let cloudContainer else { return true }
+            guard let store = profileStore() else { return true }
             var descriptor = FetchDescriptor<UserProfile>(predicate: #Predicate { $0.id == id })
             descriptor.fetchLimit = 1
-            guard let profiles = try? ModelContext(cloudContainer).fetch(descriptor) else { return true }
+            guard let profiles = try? ModelContext(store).fetch(descriptor) else { return true }
             return profiles.first?.isChild ?? false
         }
     }

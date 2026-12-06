@@ -29,18 +29,28 @@ index dfc71ca..3005694 100644
  	<array>
  		<string>audio</string>
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index 3074ea3..0971fd7 100644
+index 3074ea3..0dc9a07 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -42,6 +42,11 @@ struct LumeApp: App {
+@@ -42,6 +42,10 @@ struct LumeApp: App {
          let (catalog, cloud) = Self.makeModelContainers()
          catalogContainer = catalog
          cloudContainer = cloud
 +        #if os(iOS)
 +            // Lume GF: the CarPlay and HomeView screens read the same stores (GFCarPlayCatalog)
 +            GFCarPlayCatalog.catalogContainer = catalog
-+            GFCarPlayCatalog.cloudContainer = cloud
 +        #endif
          #if os(iOS) && canImport(GoogleCast)
              // Here rather than in the launch task: the app delegate's launch hook
              // can resume a Cast session, which may end before that task runs.
+@@ -65,6 +69,10 @@ struct LumeApp: App {
+             backendChoice: Self.backendChoiceOffer
+         )
+         _cloudSync = State(initialValue: coordinator)
++        #if os(iOS)
++            // Lume GF: profiles as the sync in use holds them, iCloud's store or Lume Cloud's (GFCarPlayCatalog)
++            GFCarPlayCatalog.profileStore = { [weak coordinator] in coordinator?.mirrorContainer }
++        #endif
+         _backendChoiceWatcher = State(initialValue: SyncedBackendChoiceWatcher(
+             coordinator: coordinator,
+             container: cloud,
