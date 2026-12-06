@@ -1,13 +1,14 @@
 diff --git a/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendChoice.swift b/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendChoice.swift
-index 0f77345..77eb136 100644
+index 0f77345..2e28bc7 100644
 --- a/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendChoice.swift
 +++ b/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendChoice.swift
-@@ -28,6 +28,12 @@ extension CloudSyncCoordinator {
+@@ -28,6 +28,13 @@ extension CloudSyncCoordinator {
                  return true
              case .freshInstall:
                  guard !settings.hasStoredBackend else { return false }
-+                // Lume GF: a fresh install syncs with iCloud as before 3.0, unasked: Lume GF has no use for Lume Cloud,
-+                // and the question would only stand between a new Apple TV and its synced playlists
++                // Lume GF: a fresh install syncs with iCloud as before 3.0, unasked: the question would only stand
++                // between a new Apple TV and its synced playlists. Once our devices moved to Lume Cloud, the
++                // SyncedBackendChoice record in our iCloud takes it there by itself (SyncedBackendChoiceWatcher).
 +                #if SIDE_LOAD
 +                    settings.backend = GFCloudConfig.enabled ? .icloud : .off
 +                    return false
@@ -16,7 +17,7 @@ index 0f77345..77eb136 100644
                  guard playlists == 0 else {
                      settings.backend = LumeCloudSettings.defaultBackend
 diff --git a/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendSwitch.swift b/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendSwitch.swift
-index 0fa80ba..90f1017 100644
+index 0fa80ba..36571d9 100644
 --- a/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendSwitch.swift
 +++ b/Lume/Services/Sync/CloudSync/CloudSyncCoordinator+BackendSwitch.swift
 @@ -40,7 +40,7 @@ extension CloudSyncCoordinator {
@@ -28,21 +29,16 @@ index 0fa80ba..90f1017 100644
          #else
              backends[.icloud] != nil
          #endif
-@@ -48,7 +48,12 @@ extension CloudSyncCoordinator {
+@@ -48,6 +48,8 @@ extension CloudSyncCoordinator {
  
      /// The backends the Settings picker offers, in order.
      var availableBackends: [SyncBackendSelection] {
--        isICloudAvailable ? [.icloud, .lumecloud, .off] : [.lumecloud, .off]
-+        #if SIDE_LOAD
-+            // Lume GF: iCloud (our own container) or Off. Lume Cloud would move the account to Lume's server and
-+            // leave devices on older builds behind; Lume GF has no use for it.
-+            if GFCloudConfig.enabled { return isICloudAvailable ? [.icloud, .off] : [.off] }
-+        #endif
-+        return isICloudAvailable ? [.icloud, .lumecloud, .off] : [.lumecloud, .off]
++        // Lume GF: Lume Cloud too, beside our own iCloud (Georgs, 6 Dec 2026: Lume for Android on a Fire TV Stick, "it
++        // would be nice if everything would be synced"); our other Apple devices follow through SyncedBackendChoice
+         isICloudAvailable ? [.icloud, .lumecloud, .off] : [.lumecloud, .off]
      }
  
-     /// The Lume Cloud backend, created on first use: the account flows run on
-@@ -92,7 +97,8 @@ extension CloudSyncCoordinator {
+@@ -92,7 +94,8 @@ extension CloudSyncCoordinator {
          makeLumeCloudBackend: () throws -> LumeCloudBackend
      ) -> any SyncBackend {
          #if SIDE_LOAD
@@ -52,16 +48,6 @@ index 0fa80ba..90f1017 100644
          #else
              let fallback = iCloud
          #endif
-@@ -174,6 +180,9 @@ extension CloudSyncCoordinator {
-             guard isICloudAvailable, let iCloud = backends[.icloud] else { throw SyncBackendSwitchError.unavailable }
-             return iCloud
-         case .lumecloud:
-+            #if SIDE_LOAD
-+                if GFCloudConfig.enabled { throw SyncBackendSwitchError.unavailable } // Lume GF: not offered
-+            #endif
-             let lumeCloud: LumeCloudBackend
-             do {
-                 lumeCloud = try lumeCloudBackend()
 diff --git a/Lume/Services/Sync/LumeCloud/LumeCloudSettings.swift b/Lume/Services/Sync/LumeCloud/LumeCloudSettings.swift
 index 45c14a4..fa4f158 100644
 --- a/Lume/Services/Sync/LumeCloud/LumeCloudSettings.swift
