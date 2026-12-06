@@ -17,8 +17,10 @@
         /// a short line on why (the player's state and its last error) to show under the message.
         var onFailure: ((GFCarPlayCatalog.Channel, String) -> Void)?
 
-        /// How long a channel may take to start before the car shows why it hasn't (it keeps trying meanwhile).
-        private static let startTimeout: Duration = .seconds(15)
+        /// How long a channel may take to start before the car shows why it hasn't (it keeps trying meanwhile). 30 s: a
+        /// cold channel's first playlist took 16-19 s on the hub, and the alert at 15 s came just before the picture,
+        /// which then stopped after one segment (6 Dec 2026, Sky Sports F1 on HomeView)
+        private static let startTimeout: Duration = .seconds(30)
 
         /// Whether the car or HomeView takes video at all (CPSessionConfiguration), set by the scene; shown in the
         /// diagnosis line.
