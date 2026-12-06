@@ -71,7 +71,13 @@
         /// extension), so the car is one more viewer of the same provider line, not a second fetch. AVPlayer can't
         /// open the `.ts` the app's own player uses. An m3u playlist gets the same swap only on an Xtream-style
         /// `/live/.../<id>.ts` address; a Stalker channel (no fixed address) or any other shape: none.
+        /// Always in the server's AirPlay profile (`PlaylistStreamFormat.gfAirPlayProfile`): the car and HomeView show
+        /// the picture over AirPlay, which can't play interlaced H.264 with MP2 sound (Oracle Admin, 6 Dec 2026).
         private static func hlsURL(for stream: LiveStream, playlist: Playlist) -> URL? {
+            plainHLSURL(for: stream, playlist: playlist).map { PlaylistStreamFormat.gfForAirPlay($0) ?? $0 }
+        }
+
+        private static func plainHLSURL(for stream: LiveStream, playlist: Playlist) -> URL? {
             switch playlist.sourceType {
             case .stalker:
                 return nil

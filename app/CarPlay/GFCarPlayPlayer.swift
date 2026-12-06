@@ -39,6 +39,8 @@
         private(set) var channelID: String?
         private var statusObservation: NSKeyValueObservation?
         private var startTask: Task<Void, Never>?
+        /// The channel whose start already failed once and was asked again (`retryOnce`).
+        private var retriedChannelID: String?
         /// Hands this player to the system, so CarPlay and HomeView know which player's video to show (and publishes
         /// Now Playing from it).
         private lazy var session: MPNowPlayingSession = {
@@ -80,6 +82,7 @@
             }
             stop()
             channelID = channel.id
+            retriedChannelID = nil
             self.started = started
             playingObservation = player.observe(\.timeControlStatus) { [weak self] player, _ in
                 Self.log.notice("CarPlay player status \(player.timeControlStatus.rawValue, privacy: .public)")
@@ -135,6 +138,7 @@
                 guard item.status == .failed else { return }
                 Task { @MainActor in
                     guard let self, self.channelID == channel.id else { return }
+                    if self.retryOnce(channel, programme: programme) { return }
                     let why = self.diagnosis()
                     self.stop()
                     self.onFailure?(channel, why)
@@ -142,6 +146,25 @@
             }
             player.replaceCurrentItem(with: item)
             player.play()
+        }
+
+        /// A start that failed is asked once more after 3 s, at the channel's own address again (a fresh server
+        /// session): the server had answered 503 while it was still closing the channel the phone had just left
+        /// (Oracle Admin, 6 Dec 2026). The start's 15 s limit still counts from the first try.
+        private func retryOnce(_ channel: GFCarPlayCatalog.Channel, programme: String?) -> Bool {
+            guard retriedChannelID != channel.id, let url = channel.hlsURL else { return false }
+            retriedChannelID = channel.id
+            statusObservation = nil
+            player.replaceCurrentItem(with: nil)
+            Self.log.notice("CarPlay player: start failed, asking again in 3 s")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(3))
+                guard let self, self.channelID == channel.id else { return }
+                let resolved = await Self.resolveRedirect(url)
+                guard self.channelID == channel.id else { return }
+                await self.start(resolved, channel: channel, programme: programme)
+            }
+            return true
         }
 
         /// Play, pause, toggle and stop for the car's and HomeView's controls, on the now-playing session's command
