@@ -39,13 +39,14 @@ struct GFSportsOrderTests {
     }
 
     private func insertChannel(
-        _ name: String, epg: String, category: String, into context: ModelContext, playlist: UUID
+        _ name: String, epg: String, category: String, into context: ModelContext, playlist: UUID,
+        streamId: Int = Int.random(in: 1 ... 1_000_000)
     ) {
         let categoryModel = Lume.Category(apiId: epg, name: category, parentId: 0, typeRaw: "live")
         context.insert(categoryModel)
         context.insert(LiveStream(
             id: "\(playlist.uuidString)-live-\(epg)",
-            streamId: Int.random(in: 1 ... 1_000_000),
+            streamId: streamId,
             name: name,
             epgChannelId: epg,
             categoryId: categoryModel.id
@@ -112,6 +113,45 @@ struct GFSportsOrderTests {
         #expect(channels[1].gfFacts?.picture == 3, "the guide line's 1080p counts")
         #expect(channels[2].gfFacts?.language == -1)
         #expect(channels[3].gfFacts?.onAirAtStart == false)
+    }
+
+    @Test func `the server's measurements outrank the names, a dead 4K channel last and an untagged 2160p one first`(
+    ) async throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        let playlist = UUID()
+        let channels: [(name: String, epg: String, streamId: Int)] = [
+            ("Sky Sports Premier League 4K", "sspl4k", 9_000_001),
+            ("Sky Sports Main Event HD", "ssmehd", 9_000_002),
+            ("Sky Sports Main Event", "ssme", 9_000_003),
+            ("Sky Sports Football", "ssf", 9_000_004)
+        ]
+        for channel in channels {
+            insertChannel(channel.name, epg: channel.epg, category: "🇬🇧 UK | Sports", into: context,
+                          playlist: playlist, streamId: channel.streamId)
+            insertListing(on: channel.epg, title: "Live: Tottenham Hotspur v Arsenal", minutesBefore: 30, hours: 3,
+                          into: context)
+        }
+        try context.save()
+        GFChannelFactsStore.shared.install([
+            9_000_001: GFServerChannelFacts(lang: "en", height: 2160, fps: 50, ok: false, rank: 1, country: "GB"),
+            9_000_002: GFServerChannelFacts(lang: "en", height: 1080, fps: 50, ok: true, rank: 2, country: "GB"),
+            9_000_003: GFServerChannelFacts(lang: "en", height: 2160, fps: 50, ok: true, rank: 3, country: "GB")
+            // Sky Sports Football: not measured, so its name and category decide
+        ], for: playlist)
+
+        let fixture = spursArsenal()
+        let result = await SportsChannelResolver.resolve(
+            container: container, fixtures: [fixture], now: kickoff, cache: SportsChannelResolver.ResolveCache()
+        )
+        let resolved = try #require(result[fixture.id])
+
+        #expect(resolved.map(\.stream.name) == [
+            "Sky Sports Main Event", "Sky Sports Main Event HD", "Sky Sports Football", "Sky Sports Premier League 4K"
+        ])
+        #expect(resolved[0].gfFacts?.picture == 4, "measured 2160 lines, though the name says nothing")
+        #expect(resolved[3].gfFacts?.dead == true)
+        #expect(resolved[2].gfFacts?.rank == nil)
     }
 
     @Test func `a channel's match listing wins over its own build-up show`() async throws {

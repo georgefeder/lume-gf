@@ -1,0 +1,45 @@
+diff --git a/Lume/Services/Sports/SportsChannelResolver+Cache.swift b/Lume/Services/Sports/SportsChannelResolver+Cache.swift
+index d20b82f..57c40c7 100644
+--- a/Lume/Services/Sports/SportsChannelResolver+Cache.swift
++++ b/Lume/Services/Sports/SportsChannelResolver+Cache.swift
+@@ -45,6 +45,8 @@ nonisolated extension SportsChannelResolver {
+         let playlistSyncs: [UUID: Date]
+         let guideSyncs: [UUID: Date]
+         let hiddenChannels: Int
++        /// Lume GF: the server's channel facts (`GFChannelFactsStore`) order the channels too.
++        var gfChannelFacts = GFChannelFactsStore.shared.generation
+ 
+         /// Read from the store: a few playlist and guide-source rows, and one
+         /// indexed count. Not the guide's row total: counting it walks every
+diff --git a/Lume/Services/Sports/SportsChannelResolver.swift b/Lume/Services/Sports/SportsChannelResolver.swift
+index 8b2b465..d6f0c1b 100644
+--- a/Lume/Services/Sports/SportsChannelResolver.swift
++++ b/Lume/Services/Sports/SportsChannelResolver.swift
+@@ -110,6 +110,8 @@ nonisolated enum SportsChannelResolver {
+         let key: String
+         /// Lume GF: the channel's category's name ("🇬🇧 UK | Sports"), which often says its country.
+         var categoryName: String? = nil
++        /// Lume GF: the channel's id in its playlist (Xtream's stream id), the key of the server's channel facts.
++        var streamId: Int? = nil
+     }
+ 
+     /// The `EPGListing` fetch shape, exposed for the query-shape contract test.
+@@ -150,7 +152,7 @@ nonisolated enum SportsChannelResolver {
+                 !$0.isHidden && (!filters || $0.categoryId == nil || !excluded.contains($0.categoryId))
+             }
+         )
+-        descriptor.propertiesToFetch = [\.id, \.name, \.streamIcon, \.epgChannelId, \.categoryId]
++        descriptor.propertiesToFetch = [\.id, \.name, \.streamIcon, \.epgChannelId, \.categoryId, \.streamId]
+         return descriptor
+     }
+ 
+@@ -245,7 +247,8 @@ nonisolated enum SportsChannelResolver {
+                 playlistID: playlistID,
+                 nameHaystack: SportsMatcher.normalize(stream.name),
+                 key: SportsChannelPicks.channelKey(epgChannelId: stream.epgChannelId, name: stream.name),
+-                categoryName: stream.categoryId.flatMap { categoryNames[$0] }
++                categoryName: stream.categoryId.flatMap { categoryNames[$0] },
++                streamId: stream.streamId
+             ))
+             if let cid = stream.epgChannelId, !cid.isEmpty { channelIds.insert(cid) }
+         }
