@@ -12,7 +12,7 @@ index d6f0c1b..cd4f43c 100644
              let subtitle = candidate.normalizedSubtitle
              let description = candidate.normalizedDescription
 diff --git a/Lume/Services/Sports/SportsMatcher.swift b/Lume/Services/Sports/SportsMatcher.swift
-index 6155e58..770d8bb 100644
+index 6155e58..80d4ea6 100644
 --- a/Lume/Services/Sports/SportsMatcher.swift
 +++ b/Lume/Services/Sports/SportsMatcher.swift
 @@ -91,6 +91,7 @@ nonisolated enum SportsMatcher {
@@ -23,7 +23,7 @@ index 6155e58..770d8bb 100644
  
              let title = normalize(candidate.title)
              let subtitle = normalize(candidate.subtitle)
-@@ -192,11 +193,37 @@ nonisolated enum SportsMatcher {
+@@ -192,11 +193,56 @@ nonisolated enum SportsMatcher {
  
          var result: Set<String> = []
          for name in names {
@@ -41,19 +41,38 @@ index 6155e58..770d8bb 100644
 +        let words = normalize(name).split(separator: " ").map(String.init)
 +        guard words.count > 1, words.contains(where: gfCommonWords.contains) else { return tokens(forName: name) }
 +        var result = tokens(forName: name).filter { !gfCommonWords.contains($0) }
-+        for index in words.indices.dropLast() {
-+            let pair = (words[index], words[index + 1])
-+            guard gfCommonWords.contains(pair.0) || gfCommonWords.contains(pair.1) else { continue }
-+            result.insert(pair.0 + " " + pair.1)
++        // "D.C. United" folds to "d c united"; a guide may write "DC United", so initials are paired joined too.
++        for spelling in [words, gfJoiningInitials(words)] {
++            for index in spelling.indices.dropLast() {
++                let pair = (spelling[index], spelling[index + 1])
++                guard gfCommonWords.contains(pair.0) || gfCommonWords.contains(pair.1) else { continue }
++                result.insert(pair.0 + " " + pair.1)
++            }
 +        }
 +        return result
++    }
++
++    /// Runs of one-letter words joined into one ("d c united" → "dc united").
++    static func gfJoiningInitials(_ words: [String]) -> [String] {
++        var joined: [String] = []
++        var previousWasInitial = false
++        for word in words {
++            let isInitial = word.count == 1
++            if isInitial, previousWasInitial, let last = joined.popLast() {
++                joined.append(last + word)
++            } else {
++                joined.append(word)
++            }
++            previousWasInitial = isInitial
++        }
++        return joined
 +    }
 +
 +    /// Everyday words in team names that alone say nothing about the team. Folded, as `normalize` writes them.
 +    static let gfCommonWords: Set<String> = [
 +        "new", "old", "green", "city", "bay", "man", "the", "and", "san", "los", "las", "state", "golden", "royal",
-+        "red", "blue", "white", "black", "north", "south", "east", "west", "united", "town", "county", "athletic",
-+        "saint", "lake", "port", "fort"
++        "red", "blue", "white", "black", "north", "south", "east", "west", "united", "town", "county", "saint", "lake",
++        "port", "fort"
 +    ]
 +
 +    /// Lume GF: a programme that ended more than this before kick-off is not the game (nor its build-up).
@@ -63,10 +82,10 @@ index 6155e58..770d8bb 100644
      /// boundaries, generic affixes and very short tokens dropped. Falls back to
      /// the longer raw tokens when filtering would leave nothing.
 diff --git a/LumeTests/Services/SportsMatcherTests.swift b/LumeTests/Services/SportsMatcherTests.swift
-index 10dc4f5..e60b6e5 100644
+index 10dc4f5..680ec81 100644
 --- a/LumeTests/Services/SportsMatcherTests.swift
 +++ b/LumeTests/Services/SportsMatcherTests.swift
-@@ -90,6 +90,66 @@ struct SportsMatcherTests {
+@@ -90,6 +90,70 @@ struct SportsMatcherTests {
          #expect(!shortAbbr.contains("jv"))
      }
  
@@ -86,6 +105,10 @@ index 10dc4f5..e60b6e5 100644
 +        #expect(city.contains("man city"))
 +        #expect(!city.contains("city"))
 +        #expect(!city.contains("man"))
++        let dc = SportsMatcher.tokens(for: team("D.C. United"), aliases: noAliases)
++        #expect(dc.contains("dc united"))
++        #expect(!dc.contains("united"))
++        #expect(SportsMatcher.tokens(for: team("Athletic Club"), aliases: noAliases).contains("athletic"))
 +    }
 +
 +    @Test func `a cartoon whose episode title holds New and Green is not Packers at Saints`() {
