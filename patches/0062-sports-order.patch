@@ -1,0 +1,318 @@
+diff --git a/Lume/Services/Sports/ESPNClient.swift b/Lume/Services/Sports/ESPNClient.swift
+index 40102ec..678b1cc 100644
+--- a/Lume/Services/Sports/ESPNClient.swift
++++ b/Lume/Services/Sports/ESPNClient.swift
+@@ -88,7 +88,10 @@ nonisolated struct ESPNClient: SportsDataProvider {
+     private func scoreboardFixtures(league: SportsLeague, dates: String) async -> [SportsFixture] {
+         let url = Self.siteAPIBase
+             .appending(path: "\(league.sport)/\(league.slug)/scoreboard")
+-            .appending(queryItems: [URLQueryItem(name: "dates", value: dates)])
++            // Lume GF: ESPN stops at 100 events without a limit, so an NBA month (about 215 games) lost its second
++            // half and a game that went live there never got its final score (Georgs, 6 Dec 2026: Heat v Thunder,
++            // played 22 Nov, still showed "live, 1st quarter"). The teams list already asks for 1000.
++            .appending(queryItems: [URLQueryItem(name: "dates", value: dates), URLQueryItem(name: "limit", value: "1000")])
+         guard let response: ESPNScoreboard = await fetch(url) else { return [] }
+         return Self.mapScoreboard(response, league: league)
+     }
+diff --git a/Lume/Services/Sports/SportsChannelResolver+Racing.swift b/Lume/Services/Sports/SportsChannelResolver+Racing.swift
+index 451af9d..7875cf7 100644
+--- a/Lume/Services/Sports/SportsChannelResolver+Racing.swift
++++ b/Lume/Services/Sports/SportsChannelResolver+Racing.swift
+@@ -64,7 +64,9 @@ nonisolated extension SportsChannelResolver {
+                 matchedStart: epg?.start,
+                 score: score,
+                 source: source,
+-                isConfident: false
++                isConfident: false,
++                // Lume GF: the order inside a tier (GFSportsChannelOrder).
++                gfFacts: gfFacts(for: channel, headline: epg?.title, onAir: true, fixture: fixture)
+             ))
+         }
+         return resolved
+diff --git a/Lume/Services/Sports/SportsChannelResolver.swift b/Lume/Services/Sports/SportsChannelResolver.swift
+index ff72555..8b2b465 100644
+--- a/Lume/Services/Sports/SportsChannelResolver.swift
++++ b/Lume/Services/Sports/SportsChannelResolver.swift
+@@ -86,6 +86,9 @@ nonisolated struct ResolvedChannel: Codable, Hashable, Identifiable {
+     /// True only when this is the single channel at the strongest tier for its
+     /// fixture — the one case a live card offers one-tap playback.
+     var isConfident: Bool
++    /// Lume GF: what orders the channels inside a tier (`GFSportsChannelOrder`): on air at the start, language,
++    /// picture, a broadcaster ESPN names. Nil sorts as nothing known.
++    var gfFacts: GFSportsChannelFacts? = nil
+ 
+     var id: String {
+         stream.id
+@@ -105,6 +108,8 @@ nonisolated enum SportsChannelResolver {
+         /// `SportsChannelPicks.channelKey`, folded once here rather than per
+         /// fixture.
+         let key: String
++        /// Lume GF: the channel's category's name ("🇬🇧 UK | Sports"), which often says its country.
++        var categoryName: String? = nil
+     }
+ 
+     /// The `EPGListing` fetch shape, exposed for the query-shape contract test.
+@@ -188,7 +193,8 @@ nonisolated enum SportsChannelResolver {
+             // Pass 1 — candidate channels across all playlists.
+             let streams = (try? context.fetch(candidateStreamDescriptor(restriction: restriction))) ?? []
+             guard !streams.isEmpty, !Task.isCancelled else { return hits }
+-            let (channels, channelIds) = buildChannels(from: streams)
++            let categoryNames = liveCategoryNames(context: context)
++            let (channels, channelIds) = buildChannels(from: streams, categoryNames: categoryNames)
+ 
+             // Pass 2 — the guide around each uncached kickoff, not the span
+             // between the earliest and the latest one.
+@@ -221,7 +227,8 @@ nonisolated enum SportsChannelResolver {
+     /// haystacks) and collects their non-empty EPG channel ids for the Pass 2
+     /// fetch.
+     private nonisolated static func buildChannels(
+-        from streams: [LiveStream]
++        from streams: [LiveStream],
++        categoryNames: [String: String] = [:]
+     ) -> (channels: [Channel], channelIds: Set<String>) {
+         var channels: [Channel] = []
+         channels.reserveCapacity(streams.count)
+@@ -237,7 +244,8 @@ nonisolated enum SportsChannelResolver {
+                 ),
+                 playlistID: playlistID,
+                 nameHaystack: SportsMatcher.normalize(stream.name),
+-                key: SportsChannelPicks.channelKey(epgChannelId: stream.epgChannelId, name: stream.name)
++                key: SportsChannelPicks.channelKey(epgChannelId: stream.epgChannelId, name: stream.name),
++                categoryName: stream.categoryId.flatMap { categoryNames[$0] }
+             ))
+             if let cid = stream.epgChannelId, !cid.isEmpty { channelIds.insert(cid) }
+         }
+@@ -249,6 +257,9 @@ nonisolated enum SportsChannelResolver {
+     /// every fixture sharing the channel rather than re-normalizing per fixture.
+     struct NormalizedCandidate {
+         let title: String
++        /// Lume GF: the sub-title as the guide wrote it, for the language and picture it states ("English commentary
++        /// · 1080p").
++        let subtitle: String
+         let normalizedTitle: String
+         let normalizedSubtitle: String
+         let normalizedDescription: String
+@@ -279,6 +290,7 @@ nonisolated enum SportsChannelResolver {
+         for listing in listings {
+             guide[listing.channelId, default: []].append(NormalizedCandidate(
+                 title: listing.title,
++                subtitle: listing.subtitle ?? "",
+                 normalizedTitle: SportsMatcher.normalize(listing.title),
+                 normalizedSubtitle: SportsMatcher.normalize(listing.subtitle ?? ""),
+                 normalizedDescription: SportsMatcher.normalize(
+@@ -304,6 +316,9 @@ nonisolated enum SportsChannelResolver {
+         let descriptionOnly: Bool
+         let title: String
+         let start: Date
++        /// Lume GF: when the programme ends, and its title with its sub-title.
++        let end: Date
++        let headline: String
+     }
+ 
+     private static func resolveOne(
+@@ -344,6 +359,11 @@ nonisolated enum SportsChannelResolver {
+     private static func ranked(_ channels: [ResolvedChannel], kickoff: Date) -> [ResolvedChannel] {
+         var resolved = channels.sorted { lhs, rhs in
+             if lhs.source.rank != rhs.source.rank { return lhs.source.rank < rhs.source.rank }
++            // Lume GF: inside a tier, on air at the start, English and the best picture first (GFSportsChannelOrder);
++            // Lume's score and start time break the ties left.
++            if let first = GFSportsChannelOrder.precedes(lhs.gfFacts ?? .unknown, rhs.gfFacts ?? .unknown) {
++                return first
++            }
+             if lhs.score != rhs.score { return lhs.score > rhs.score }
+             return gap(lhs, kickoff) < gap(rhs, kickoff)
+         }
+@@ -407,7 +427,8 @@ nonisolated enum SportsChannelResolver {
+                 matchedStart: umbrella.start,
+                 score: umbrella.score,
+                 source: .epgCompetition,
+-                isConfident: false
++                isConfident: false,
++                gfFacts: gfFacts(for: channel, headline: umbrella.title, onAir: true, fixture: context.fixture)
+             )
+         } else {
+             return nil
+@@ -420,7 +441,13 @@ nonisolated enum SportsChannelResolver {
+             matchedStart: epg?.start,
+             score: score,
+             source: source,
+-            isConfident: false
++            isConfident: false,
++            gfFacts: gfFacts(
++                for: channel,
++                headline: epg?.headline,
++                onAir: epg.map { $0.end > context.kickoff } ?? true,
++                fixture: context.fixture
++            )
+         )
+     }
+ 
+@@ -465,7 +492,9 @@ nonisolated enum SportsChannelResolver {
+                 inOneField: inOneField,
+                 descriptionOnly: descriptionOnly,
+                 title: candidate.title,
+-                start: candidate.start
++                start: candidate.start,
++                end: candidate.end,
++                headline: candidate.subtitle.isEmpty ? candidate.title : candidate.title + " · " + candidate.subtitle
+             )
+ 
+             if isBetterHit(hit, than: best, kickoff: kickoff) { best = hit }
+@@ -477,6 +506,9 @@ nonisolated enum SportsChannelResolver {
+         guard let rhs else { return true }
+         if lhs.descriptionOnly != rhs.descriptionOnly { return !lhs.descriptionOnly }
+         if lhs.inOneField != rhs.inOneField { return lhs.inOneField }
++        // Lume GF: the match itself before a build-up show that ends at kick-off, whatever names the teams more.
++        let lhsOnAir = lhs.end > kickoff
++        if lhsOnAir != (rhs.end > kickoff) { return lhsOnAir }
+         if lhs.score != rhs.score { return lhs.score > rhs.score }
+         return abs(lhs.start.timeIntervalSince(kickoff)) < abs(rhs.start.timeIntervalSince(kickoff))
+     }
+diff --git a/Lume/Services/Sports/SportsSyncService.swift b/Lume/Services/Sports/SportsSyncService.swift
+index 20ccb28..6d92140 100644
+--- a/Lume/Services/Sports/SportsSyncService.swift
++++ b/Lume/Services/Sports/SportsSyncService.swift
+@@ -119,6 +119,23 @@ final class SportsSyncService {
+     /// keeps the poll going. Beyond this the month refresh owns it; the bound
+     /// keeps a fixture the provider dropped from polling forever.
+     static let overdueLookback: TimeInterval = 3 * 24 * 60 * 60
++    /// Lume GF: how far back a fixture still called "live" keeps the poll going. No game is live for days, so one that
++    /// still says so missed its final score (a month fetch ESPN cut at 100 events, or a day polled in the wrong time
++    /// zone) and stayed "live" for good (Georgs, 6 Dec 2026: Heat v Thunder from 22 Nov, "1st quarter"). Its day is
++    /// asked again until ESPN closes it out or no longer lists it there (`refreshDays`).
++    static let liveLookback: TimeInterval = 30 * 24 * 60 * 60
++    /// Lume GF: how old an overdue fixture must be before its own day not listing it drops it (`refreshDays`): past
++    /// any one game, and past a day filed in another calendar than ESPN's usual US Eastern one.
++    static let staleDropAge: TimeInterval = 7 * 24 * 60 * 60
++    /// Lume GF: the calendar ESPN files its scoreboard days in, US Eastern for every league (checked 6 Dec 2026: the
++    /// NBA's 4 Dec holds the 00:00Z and 02:30Z games of the 5th, Liga MX's 29 Nov its 01:07Z and 03:00Z games). A
++    /// device's own calendar asked for the wrong day: the day after for a late US game, and east of UTC (Latvia, the UK
++    /// in summer) the day before for every game, since `ESPNClient` prints the day in UTC.
++    nonisolated static let espnCalendar: Calendar = {
++        var calendar = Calendar(identifier: .gregorian)
++        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
++        return calendar
++    }()
+     /// How many leagues refresh at once — ESPN, not the capped provider host.
+     private static let maxConcurrentLeagueRefreshes = 4
+ 
+@@ -287,7 +304,9 @@ final class SportsSyncService {
+     /// left to the month refresh.
+     nonisolated static func isOverdue(_ fixture: SportsFixture, now: Date) -> Bool {
+         switch fixture.status.state {
+-        case .inProgress, .scheduled:
++        case .inProgress:
++            fixture.startDate <= now && fixture.startDate > now.addingTimeInterval(-liveLookback)
++        case .scheduled:
+             fixture.startDate <= now && fixture.startDate > now.addingTimeInterval(-overdueLookback)
+         case .final, .postponed:
+             false
+@@ -297,7 +316,8 @@ final class SportsSyncService {
+     /// The calendar days the live poll fetches: the day of every overdue fixture.
+     /// Empty when nothing is live or overdue, so an idle hub costs no requests.
+     /// Sorted and unique so a day is never fetched twice per pass.
+-    nonisolated static func pollDays(fixtures: [SportsFixture], now: Date, calendar: Calendar = .current) -> [Date] {
++    /// Lume GF: days in ESPN's calendar (`espnCalendar`), whose midnight prints as the same date in UTC.
++    nonisolated static func pollDays(fixtures: [SportsFixture], now: Date, calendar: Calendar = espnCalendar) -> [Date] {
+         let overdue = fixtures.lazy.filter { isOverdue($0, now: now) }.map { calendar.startOfDay(for: $0.startDate) }
+         return Array(Set(overdue)).sorted()
+     }
+@@ -459,29 +479,45 @@ final class SportsSyncService {
+     private func refreshDays(leagueIds: [String], days: [Date]) async {
+         guard let provider, !days.isEmpty else { return }
+         let leagues = leagueIds.compactMap { SportsCatalog.league(id: $0) }
+-        let fetchedByLeague = await withTaskGroup(of: (String, [SportsFixture]).self) { group in
++        let fetchedByLeague = await withTaskGroup(of: (String, Date, [SportsFixture]).self) { group in
+             for league in leagues {
+                 for day in days {
+                     group.addTask {
+-                        await (league.id, (try? provider.fixtures(league: league, day: day)) ?? [])
++                        await (league.id, day, (try? provider.fixtures(league: league, day: day)) ?? [])
+                     }
+                 }
+             }
+-            var out: [String: [SportsFixture]] = [:]
+-            for await (leagueId, fixtures) in group {
+-                out[leagueId, default: []].append(contentsOf: fixtures)
++            var out: [String: (fixtures: [SportsFixture], days: Set<Date>)] = [:]
++            for await (leagueId, day, fixtures) in group {
++                out[leagueId, default: ([], [])].fixtures.append(contentsOf: fixtures)
++                // Lume GF: a day that came back with games is a day ESPN answered in full.
++                if !fixtures.isEmpty { out[leagueId, default: ([], [])].days.insert(day) }
+             }
+             return out
+         }
+ 
+         var updated = false
+-        for (leagueId, fetched) in fetchedByLeague {
++        let now = Date()
++        for (leagueId, result) in fetchedByLeague {
++            let fetched = result.fixtures
+             guard !fetched.isEmpty else { continue }
+             var snapshot = store.snapshot(for: leagueId) ?? SportsLeagueSnapshot(fetchedAt: .distantPast)
+             var byId = Dictionary(snapshot.fixtures.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+             for fixture in fetched {
+                 byId[fixture.id] = fixture
+             }
++            // Lume GF: an overdue fixture a week old that its own day no longer lists was moved or dropped by ESPN;
++            // kept, it would be polled (and shown live) until `liveLookback` runs out. The month refresh brings a
++            // moved one back. Not for tennis or racing, whose events run over many days.
++            let spansDays = SportsCatalog.league(id: leagueId).map { $0.isTennis || $0.sport == "racing" } ?? true
++            if !spansDays {
++                let fetchedIds = Set(fetched.map(\.id))
++                let staleBefore = now.addingTimeInterval(-Self.staleDropAge)
++                byId = byId.filter { id, fixture in
++                    fetchedIds.contains(id) || !Self.isOverdue(fixture, now: now) || fixture.startDate > staleBefore
++                        || !result.days.contains(Self.espnCalendar.startOfDay(for: fixture.startDate))
++                }
++            }
+             snapshot.fixtures = Array(byId.values)
+             await publish(snapshot, for: leagueId)
+             updated = true
+diff --git a/LumeTests/Services/ESPNClientTests.swift b/LumeTests/Services/ESPNClientTests.swift
+index 30132d8..784878f 100644
+--- a/LumeTests/Services/ESPNClientTests.swift
++++ b/LumeTests/Services/ESPNClientTests.swift
+@@ -175,7 +175,8 @@ struct ESPNClientTests {
+                     "logos": [{"href": "https://a/bvb.png", "rel": ["full", "default"]}]}}
+         ]}]}]}
+         """
+-        StubURLProtocol.register(host: siteHost, query: (name: "limit", value: "1000"), response: .init(body: body))
++        // Lume GF: by path, as scoreboards now carry limit=1000 too and the routes are shared across tests.
++        StubURLProtocol.register(host: siteHost, pathSuffix: "/soccer/ger.1/teams", response: .init(body: body))
+         let client = ESPNClient(session: StubURLProtocol.makeSession())
+ 
+         let teams = try await client.teams(league: soccerLeague())
+diff --git a/LumeTests/Services/SportsSyncServiceTests.swift b/LumeTests/Services/SportsSyncServiceTests.swift
+index 8d111a8..b7c5c71 100644
+--- a/LumeTests/Services/SportsSyncServiceTests.swift
++++ b/LumeTests/Services/SportsSyncServiceTests.swift
+@@ -327,8 +327,27 @@ struct SportsSyncOverdueTests {
+     }
+ 
+     @Test func `a game stuck live beyond the lookback is left to the month refresh`() {
+-        let tooOld = -(SportsSyncService.overdueLookback + 3600)
++        // Lume GF: a game still "live" is asked again for a month (`liveLookback`), a "scheduled" one for 3 days.
++        let tooOld = -(SportsSyncService.liveLookback + 3600)
+         #expect(!SportsSyncService.isOverdue(fixture("1", startingIn: tooOld, state: .inProgress), now: now))
++        let staleScheduled = -(SportsSyncService.overdueLookback + 3600)
++        #expect(!SportsSyncService.isOverdue(fixture("2", startingIn: staleScheduled, state: .scheduled), now: now))
++    }
++
++    @Test func `a game stuck live for two weeks is still polled`() {
++        // Lume GF (Georgs, 6 Dec 2026: Heat v Thunder from 22 Nov still showed "live, 1st quarter").
++        #expect(SportsSyncService.isOverdue(fixture("1", startingIn: -14 * 86400, state: .inProgress), now: now))
++    }
++
++    @Test func `poll days are ESPN's US Eastern days, printed the same in UTC`() throws {
++        // Lume GF: a tip-off at 00:30Z on 6 Dec is ESPN's 5 Dec; 05:00Z on 5 Dec prints "20261205" in UTC.
++        let tipOff = try #require(ISO8601DateFormatter().date(from: "2026-12-06T00:30:00Z"))
++        let late = makeFixture(id: "late", leagueId: leagueId, start: tipOff, state: .inProgress)
++        let days = SportsSyncService.pollDays(fixtures: [late], now: tipOff.addingTimeInterval(3600))
++        let day = try #require(days.first)
++        #expect(days.count == 1)
++        let utc = gregorianUTC().dateComponents([.year, .month, .day], from: day)
++        #expect([utc.year, utc.month, utc.day] == [2026, 12, 5])
+     }
+ 
+     @Test func `poll days are the overdue fixtures' own days, unique and sorted`() {
