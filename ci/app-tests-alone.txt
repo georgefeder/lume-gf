@@ -8,3 +8,4 @@ M3USyncTests  # Lume's own 100k-entry timing test: 134 s against its 120 s in th
 GuideNowFirstTimingTests  # prints how soon a day-old guide shows what is on now; timings need the run to itself
 LumeEngineShutdownWaitTests  # Lume 2.6's own: waits timed to the second ("< 1 s") failed in the parallel run, where a no-op test took 52 s (run 38559986597)
 ProfileEngineTests  # Lume's own, unchanged in 3.6 and untouched by Lume GF: "pendingProfileName holds the target" waits 500 yields for the switch to start, which the parallel run starved once Lume 3.6's sync tests took ~2 min each (run 50858268378)
+XtreamPrefetchTests  # Lume 3.6's own: "cancelling the sync cancels the next phase's download" has a 1-minute time limit, which the parallel run starved (a pure-function test there took 54 s; run 50864629509); it passed in run 50858268378
