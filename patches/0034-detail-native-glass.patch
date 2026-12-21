@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Components/Detail/MediaDetailComponents.swift b/Lume/Views/Components/Detail/MediaDetailComponents.swift
-index 991d6ca..8b7e7a9 100644
+index 0e2885a..ee1bc61 100644
 --- a/Lume/Views/Components/Detail/MediaDetailComponents.swift
 +++ b/Lume/Views/Components/Detail/MediaDetailComponents.swift
 @@ -240,10 +240,9 @@ struct GlassIconButton: View {

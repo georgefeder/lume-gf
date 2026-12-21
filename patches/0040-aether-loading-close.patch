@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/AetherEngineEngineView.swift b/Lume/Views/Player/AetherEngineEngineView.swift
-index 5b05796..42897ec 100644
+index 9af9f4f..d8fb5ff 100644
 --- a/Lume/Views/Player/AetherEngineEngineView.swift
 +++ b/Lume/Views/Player/AetherEngineEngineView.swift
-@@ -124,6 +124,15 @@ import SwiftUI
+@@ -127,6 +127,15 @@ import SwiftUI
                          .transition(.opacity)
                  }
  

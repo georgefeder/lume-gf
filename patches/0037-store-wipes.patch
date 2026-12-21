@@ -1,8 +1,8 @@
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index 3589f46..a7a87f6 100644
+index 20e8e4b..c49c5eb 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -47,6 +47,11 @@ struct LumeApp: App {
+@@ -54,6 +54,11 @@ struct LumeApp: App {
              // can resume a Cast session, which may end before that task runs.
              CastService.shared.progressCommitter = CastProgressCommitter(container: catalog)
          #endif

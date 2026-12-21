@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/AVPlayerControlsOverlay.swift b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-index 3387e70..b181a77 100644
+index e69a0df..a725fba 100644
 --- a/Lume/Views/Player/AVPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-@@ -386,7 +386,7 @@ import SwiftUI
+@@ -399,7 +399,7 @@ import SwiftUI
          }
  
          private var scrubber: some View {
@@ -11,7 +11,7 @@ index 3387e70..b181a77 100644
                  value: Binding<TimeInterval>(
                      get: { isSeeking ? seekPosition : (currentTime.isFinite ? currentTime : 0) },
                      set: { seekPosition = $0 }
-@@ -395,7 +395,6 @@ import SwiftUI
+@@ -408,7 +408,6 @@ import SwiftUI
                  onEditingChanged: onSliderEditingChanged
              )
              .tint(.white)
@@ -19,7 +19,7 @@ index 3387e70..b181a77 100644
          }
  
          private var timeLabels: some View {
-@@ -413,7 +412,6 @@ import SwiftUI
+@@ -426,7 +425,6 @@ import SwiftUI
  
          private func onSliderEditingChanged(editing: Bool) {
              isSeeking = editing
@@ -28,7 +28,7 @@ index 3387e70..b181a77 100644
                  hideTask?.cancel()
              } else {
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Actions.swift b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
-index 496f00c..8312b94 100644
+index 08cfdd1..b470c4e 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 @@ -7,6 +7,7 @@
@@ -74,7 +74,7 @@ index 496f00c..8312b94 100644
  
      /// Lume GF: a live channel paused, or stalled, plays on from where it stopped, so it falls behind live by the
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 1eab883..d9dfa28 100644
+index 8037770..06e33c8 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
 @@ -1,3 +1,4 @@
@@ -82,7 +82,7 @@ index 1eab883..d9dfa28 100644
  import Combine
  import KSPlayer
  import OSLog
-@@ -339,6 +340,14 @@ struct KSPlayerEngineView: View {
+@@ -340,6 +341,14 @@ struct KSPlayerEngineView: View {
              .onChange(of: engine.isPlaying) { _, _ in
                  resetHideTimer()
              }
@@ -139,10 +139,10 @@ index 38bbdef..4c1fd66 100644
              HStack {
                  Text(timeString(from: isSeeking ? seekPosition : clock.current))
 diff --git a/Lume/Views/Player/VLCPlayerControlsOverlay.swift b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-index 7bd6a73..60f6ea4 100644
+index a671837..4f2040f 100644
 --- a/Lume/Views/Player/VLCPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-@@ -391,7 +391,7 @@ import VLCKit
+@@ -404,7 +404,7 @@ import VLCKit
          }
  
          private var scrubber: some View {
@@ -151,7 +151,7 @@ index 7bd6a73..60f6ea4 100644
                  value: Binding<TimeInterval>(
                      get: { isSeeking ? seekPosition : (currentTime.isFinite ? currentTime : 0) },
                      set: { seekPosition = $0 }
-@@ -400,7 +400,6 @@ import VLCKit
+@@ -413,7 +413,6 @@ import VLCKit
                  onEditingChanged: onSliderEditingChanged
              )
              .tint(.white)
@@ -159,7 +159,7 @@ index 7bd6a73..60f6ea4 100644
          }
  
          private var timeLabels: some View {
-@@ -418,7 +417,6 @@ import VLCKit
+@@ -431,7 +430,6 @@ import VLCKit
  
          private func onSliderEditingChanged(editing: Bool) {
              isSeeking = editing

@@ -1,5 +1,5 @@
 diff --git a/Lume/Services/Player/PlayableMedia.swift b/Lume/Services/Player/PlayableMedia.swift
-index 3560802..18329c1 100644
+index d203ee2..98c4103 100644
 --- a/Lume/Services/Player/PlayableMedia.swift
 +++ b/Lume/Services/Player/PlayableMedia.swift
 @@ -18,7 +18,7 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
@@ -11,17 +11,17 @@ index 3560802..18329c1 100644
      private(set) var url: URL
      let title: String
      let subtitle: String?
-@@ -53,6 +53,9 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
-     /// because the variant can sit in another category (a provider's "4K" one)
-     /// and a quality change is not a channel change. `nil` everywhere else.
-     private(set) var qualityAnchorID: String?
+@@ -59,6 +59,9 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
+     /// changes VLC's and AVPlayer's open path. A snapshot written before this
+     /// existed decodes it as `nil`.
+     let userAgent: String?
 +    /// Lume GF: for an Xtream catch-up programme, the programme and the minute its address starts at
 +    /// (GFCatchupSeek). `nil` for everything else.
 +    private(set) var gfCatchup: GFCatchupSeek.Window?
  
      nonisolated init(
          id: String,
-@@ -88,6 +91,27 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
+@@ -96,6 +99,27 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
          kind == .live
      }
  
@@ -49,7 +49,7 @@ index 3560802..18329c1 100644
      /// A copy of this stream that resumes at `position` seconds. Same identity,
      /// so it's the same title for progress/NextUp — used when handing the stream
      /// to a different engine mid-playback (e.g. switching to AVPlayer to route
-@@ -417,7 +441,7 @@ nonisolated extension PlayableMedia {
+@@ -443,7 +467,7 @@ nonisolated extension PlayableMedia {
              ) else { return nil }
              url = built
          }
@@ -58,15 +58,15 @@ index 3560802..18329c1 100644
              id: "catchup-\(stream.id)-\(Int(start.timeIntervalSince1970))",
              url: url,
              title: GFChannelNames.title(for: stream.name),
-@@ -427,5 +451,6 @@ nonisolated extension PlayableMedia {
-             startTime: 0,
-             contentRef: .live(stream.id)
+@@ -454,5 +478,6 @@ nonisolated extension PlayableMedia {
+             contentRef: .live(stream.id),
+             userAgent: playlist.effectiveUserAgent
          )
 +        return gfWithCatchup(media, start: start, end: end) // Lume GF: seeks ask the archive again (GFCatchupSeek)
      }
  }
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index 4e8948e..35599a1 100644
+index d0fca72..43d9744 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
 @@ -48,6 +48,9 @@ import SwiftUI
@@ -78,8 +78,8 @@ index 4e8948e..35599a1 100644
 +        var onCatchupJump: (GFCatchupSeek.Jump) -> Bool = { _ in false }
  
          @Environment(\.modelContext) private var modelContext
-         /// Mirrors the backing model's favorite flag; refreshed when the media
-@@ -169,7 +172,8 @@ import SwiftUI
+         @Environment(\.playerControlsMetrics) private var metrics
+@@ -180,7 +183,8 @@ import SwiftUI
  
                  if !media.isLive {
                      Button {
@@ -88,8 +88,8 @@ index 4e8948e..35599a1 100644
 +                        if !onCatchupJump(.by(TimeInterval(-step))) { coordinator.skip(interval: -step) }
                          onResetHideTimer()
                      } label: {
-                         circleGlyph(PlayerSkipInterval.stored().backwardSymbol, size: 22, diameter: 60)
-@@ -190,7 +194,8 @@ import SwiftUI
+                         circleGlyph(PlayerSkipInterval.stored().backwardSymbol, size: metrics.skipGlyphSize, diameter: metrics.skipDiameter)
+@@ -201,7 +205,8 @@ import SwiftUI
  
                  if !media.isLive {
                      Button {
@@ -98,8 +98,8 @@ index 4e8948e..35599a1 100644
 +                        if !onCatchupJump(.by(TimeInterval(step))) { coordinator.skip(interval: step) }
                          onResetHideTimer()
                      } label: {
-                         circleGlyph(PlayerSkipInterval.stored().forwardSymbol, size: 22, diameter: 60)
-@@ -428,7 +433,7 @@ import SwiftUI
+                         circleGlyph(PlayerSkipInterval.stored().forwardSymbol, size: metrics.skipGlyphSize, diameter: metrics.skipDiameter)
+@@ -441,7 +446,7 @@ import SwiftUI
                  hideTask?.cancel()
                  coordinator.playerLayer?.pause()
              } else {
@@ -109,7 +109,7 @@ index 4e8948e..35599a1 100644
                  if isPlaying {
                      coordinator.playerLayer?.play()
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Actions.swift b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
-index cd05644..dd69cc5 100644
+index 6f96e7e..ab81af8 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 @@ -19,11 +19,12 @@ extension KSPlayerEngineView {
@@ -127,7 +127,7 @@ index cd05644..dd69cc5 100644
          ), owner: coordinator)
      }
 @@ -91,4 +92,27 @@ extension KSPlayerEngineView {
-             dismiss.dismissPlayer()
+             dismiss.dismissPlayer(playerWillDismiss)
          #endif
      }
 +
@@ -191,7 +191,7 @@ index 5d8fd62..7107799 100644
          }
          Logger.player.log("reconnect: reloading KSPlayer stream")
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index b67e1c0..00fdae7 100644
+index 635223c..f5f9321 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
 @@ -126,6 +126,7 @@ struct KSPlayerEngineView: View {
@@ -202,7 +202,7 @@ index b67e1c0..00fdae7 100644
      /// PiP state and its observer task are `internal` (not `private`) so the
      /// PiP observation in `KSPlayerEngineView+Playback.swift` can drive them.
      @State var isPipActive = false
-@@ -243,14 +244,7 @@ struct KSPlayerEngineView: View {
+@@ -244,14 +245,7 @@ struct KSPlayerEngineView: View {
                      // which triggers "onChange updated multiple times per
                      // frame" warnings.
                      DispatchQueue.main.async {
@@ -218,7 +218,7 @@ index b67e1c0..00fdae7 100644
                          notePlaybackProgress(current)
                          noteClockDrift()
                          // syncState (onStateChanged) already refreshes this
-@@ -325,6 +319,7 @@ struct KSPlayerEngineView: View {
+@@ -326,6 +320,7 @@ struct KSPlayerEngineView: View {
              .hueFrameSource(coordinator, isPictureInPicture: isPipActive)
              .onAppear {
                  engine.attach(coordinator: coordinator)
@@ -226,7 +226,7 @@ index b67e1c0..00fdae7 100644
                  attachNowPlayingTransport()
                  scheduleHide()
                  startStartupWatchdog()
-@@ -352,6 +347,7 @@ struct KSPlayerEngineView: View {
+@@ -353,6 +348,7 @@ struct KSPlayerEngineView: View {
                  }
              }
              .onChange(of: media) { _, _ in
@@ -234,7 +234,7 @@ index b67e1c0..00fdae7 100644
                  // The host swapped the stream (KSPlayer reloads its URL
                  // automatically). Reset local scrubbing / panel state.
                  gfDrawn = false // Lume GF
-@@ -464,14 +460,7 @@ struct KSPlayerEngineView: View {
+@@ -465,14 +461,7 @@ struct KSPlayerEngineView: View {
                      }
                  } onPlay: { current, total in
                      DispatchQueue.main.async {
@@ -250,7 +250,7 @@ index b67e1c0..00fdae7 100644
                          notePlaybackProgress(current)
                          noteClockDrift()
                          chaseVideoInfo()
-@@ -570,6 +559,7 @@ struct KSPlayerEngineView: View {
+@@ -571,6 +560,7 @@ struct KSPlayerEngineView: View {
              #endif
              .onChange(of: media.id) { _, _ in
                  gfDrawn = false // Lume GF
@@ -258,7 +258,7 @@ index b67e1c0..00fdae7 100644
                  resetVideoInfo()
                  // An in-player swap reuses the KSPlayerLayer but re-prepares it;
                  // re-arm the observation so the task can never be left awaiting a
-@@ -587,7 +577,7 @@ struct KSPlayerEngineView: View {
+@@ -588,7 +578,7 @@ struct KSPlayerEngineView: View {
                  .playerVolume(coordinator)
              #endif
                  .playerKeyboardShortcuts(PlayerKeyActions(

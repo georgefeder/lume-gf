@@ -1,5 +1,5 @@
 diff --git a/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift b/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
-index dc16a58e..8248ae78 100644
+index dc16a58..8248ae7 100644
 --- a/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
 +++ b/Sources/AetherEngine/Diagnostics/PerFrameBenchmark.swift
 @@ -380,10 +380,16 @@ struct PerFrameBenchmark {

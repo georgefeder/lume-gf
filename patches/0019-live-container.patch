@@ -1,8 +1,8 @@
 diff --git a/Lume/Models/Playlist.swift b/Lume/Models/Playlist.swift
-index 85bfbf7..24faef4 100644
+index 7d78568..4b07aea 100644
 --- a/Lume/Models/Playlist.swift
 +++ b/Lume/Models/Playlist.swift
-@@ -270,6 +270,20 @@ nonisolated enum PlaylistStreamFormat: String, CaseIterable, Identifiable, Codab
+@@ -294,6 +294,20 @@ nonisolated enum PlaylistStreamFormat: String, CaseIterable, Identifiable, Codab
          components.path = String(live.stem) + "." + target.rawValue
          return components.url ?? url
      }
@@ -24,10 +24,10 @@ index 85bfbf7..24faef4 100644
  
  nonisolated extension URLComponents {
 diff --git a/Lume/Services/Network/XtreamClient.swift b/Lume/Services/Network/XtreamClient.swift
-index dcf226e..55c3d27 100644
+index a5a7b25..4792bb8 100644
 --- a/Lume/Services/Network/XtreamClient.swift
 +++ b/Lume/Services/Network/XtreamClient.swift
-@@ -508,8 +508,12 @@ final nonisolated class XtreamClient: Sendable {
+@@ -514,8 +514,12 @@ final nonisolated class XtreamClient: Sendable {
      /// Builds a playback URL for a live stream. `format` overrides the
      /// playlist's own container preference; when omitted the playlist decides,
      /// falling back to HLS.
@@ -42,7 +42,7 @@ index dcf226e..55c3d27 100644
      }
  
 diff --git a/Lume/Views/Player/FullScreenPlayerView+Adoption.swift b/Lume/Views/Player/FullScreenPlayerView+Adoption.swift
-index 342d98d..bc98b83 100644
+index e30d133..3e50251 100644
 --- a/Lume/Views/Player/FullScreenPlayerView+Adoption.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView+Adoption.swift
 @@ -73,7 +73,7 @@ extension FullScreenPlayerView {
@@ -55,10 +55,10 @@ index 342d98d..bc98b83 100644
          return adoption.engineAttempt == engineAttempt && adoption.mediaID == activeMedia.id
      }
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 9ecd9cf..9c1a4d3 100644
+index 1f3d506..f23c300 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -90,6 +90,11 @@ struct FullScreenPlayerView: View {
+@@ -92,6 +92,11 @@ struct FullScreenPlayerView: View {
      /// resolution is in flight (the loading indicator shows). Engines that play a
      /// directly usable URL (Xtream / m3u) bypass this entirely — see `displayMedia`.
      @State var resolvedMedia: PlayableMedia?
@@ -70,7 +70,7 @@ index 9ecd9cf..9c1a4d3 100644
  
      /// Set when Stalker `create_link` resolution fails, so the host shows the
      /// failure overlay instead of an endless spinner.
-@@ -202,6 +207,7 @@ struct FullScreenPlayerView: View {
+@@ -204,6 +209,7 @@ struct FullScreenPlayerView: View {
      /// Jellyfin/Emby version that has others to try (see `reportsStartupFailure`);
      /// otherwise the last engine shows its own error overlay instead.
      private func fallBackToNextEngine() {
@@ -78,7 +78,7 @@ index 9ecd9cf..9c1a4d3 100644
          guard hasFallbackEngine else { return recoverWithAnotherSource() }
          let failed = engine
          engineAttempt += 1
-@@ -411,17 +417,40 @@ struct FullScreenPlayerView: View {
+@@ -416,17 +422,40 @@ struct FullScreenPlayerView: View {
          case .pending: return nil
          case .notSourced: break
          }

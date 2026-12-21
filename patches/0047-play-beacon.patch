@@ -1,16 +1,16 @@
 diff --git a/Lume/Services/Diagnostics/PlaybackQoE.swift b/Lume/Services/Diagnostics/PlaybackQoE.swift
-index afe76a1..18c3242 100644
+index c9c575e..a98adc0 100644
 --- a/Lume/Services/Diagnostics/PlaybackQoE.swift
 +++ b/Lume/Services/Diagnostics/PlaybackQoE.swift
-@@ -158,6 +158,7 @@ final class PlaybackQoE {
-         firstFrameAt = nil
+@@ -169,6 +169,7 @@ final class PlaybackQoE {
          stallBegan = nil
+         resetUserTransport()
          GFLiveLog.note("player: \(engine.rawValue) opens a \(isLive ? "channel" : "film or episode")") // Lume GF
 +        GFPlayBeacon.send(.open) // Lume GF
          interval = Perf.begin(.playerStartup)
          mutate(engine) { $0.sessions += 1 }
      }
-@@ -182,6 +183,7 @@ final class PlaybackQoE {
+@@ -197,6 +198,7 @@ final class PlaybackQoE {
          let name = engine.rawValue
          let live = isLive
          GFLiveLog.note("player: picture after \(String(format: "%.2f", joinTime)) s (\(name))") // Lume GF
@@ -18,15 +18,15 @@ index afe76a1..18c3242 100644
          Logger.performance.log(
              "join time \(joinTime, format: .fixed(precision: 2), privacy: .public)s engine=\(name, privacy: .public) live=\(live, privacy: .public)"
          )
-@@ -203,6 +205,7 @@ final class PlaybackQoE {
-         let seconds = Date().timeIntervalSince(stallBegan)
-         self.stallBegan = nil
+@@ -222,6 +224,7 @@ final class PlaybackQoE {
+         guard !isSuspended, let stallBegan else { return }
+         let seconds = now().timeIntervalSince(stallBegan)
          GFLiveLog.note("player: playing again after \(String(format: "%.1f", seconds)) s") // Lume GF
 +        GFPlayBeacon.send(.stall(ms: Int(seconds * 1000))) // Lume GF
-         mutate(engine) {
-             $0.rebuffers += 1
-             $0.rebufferSeconds += seconds
-@@ -215,6 +218,7 @@ final class PlaybackQoE {
+         closeStall()
+         persist()
+     }
+@@ -262,6 +265,7 @@ final class PlaybackQoE {
          guard !isSuspended, let engine else { return }
          Perf.event(.playerStartupFailure)
          GFLiveLog.note("player: \(engine.rawValue) could not start the stream") // Lume GF
@@ -34,7 +34,7 @@ index afe76a1..18c3242 100644
          mutate(engine) { $0.startupFailures += 1 }
          persist()
      }
-@@ -227,6 +231,7 @@ final class PlaybackQoE {
+@@ -274,6 +278,7 @@ final class PlaybackQoE {
          let previous = engine?.rawValue ?? "none"
          let replacement = next.rawValue
          GFLiveLog.note("player: engine \(previous) -> \(replacement)") // Lume GF
@@ -43,10 +43,10 @@ index afe76a1..18c3242 100644
              "engine fallback \(previous, privacy: .public) -> \(replacement, privacy: .public)"
          )
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index d0392aa..b381a09 100644
+index c18b09e..706f3e2 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -442,6 +442,7 @@ struct FullScreenPlayerView: View {
+@@ -447,6 +447,7 @@ struct FullScreenPlayerView: View {
                PlaylistStreamFormat.gfOtherContainer(of: media.url) != nil
          else { return false }
          gfTSRetry = (media.id, engineAttempt)
@@ -135,10 +135,10 @@ index 7107799..7661fbf 100644
          // Reset session gates so stale callbacks from the previous session don't
          // prematurely clear the spinner or reset the reconnect budget.
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 00fdae7..1eab883 100644
+index f5f9321..8037770 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -332,6 +332,7 @@ struct KSPlayerEngineView: View {
+@@ -333,6 +333,7 @@ struct KSPlayerEngineView: View {
                  cancelStartupWatchdog()
                  cancelStallWatchdog()
                  PlaybackQoE.shared.endSession()
@@ -146,7 +146,7 @@ index 00fdae7..1eab883 100644
                  NowPlayingService.shared.detachTransport(owner: coordinator)
                  coordinator.resetPlayer()
              }
-@@ -549,6 +550,7 @@ struct KSPlayerEngineView: View {
+@@ -550,6 +551,7 @@ struct KSPlayerEngineView: View {
                  cancelStartupWatchdog()
                  cancelStallWatchdog()
                  PlaybackQoE.shared.endSession()

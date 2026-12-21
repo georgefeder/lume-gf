@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Options.swift b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-index 47db64d..bd23e79 100644
+index 71950ec..f06a34c 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Options.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-@@ -212,8 +212,12 @@ enum KSPlayerOptionsFactory {
+@@ -225,8 +225,12 @@ enum KSPlayerOptionsFactory {
          KSOptions.useSystemHTTPProxy = settings.systemProxy
          KSOptions.firstPlayerType = settings.primaryEngine == .ffmpeg ? KSMEPlayer.self : KSAVPlayer.self
          // Lume GF: each step of a channel change, at the time it happened, in the diagnostic report ("Zap: ...";

@@ -1,8 +1,8 @@
 diff --git a/Lume/Models/Playlist.swift b/Lume/Models/Playlist.swift
-index 24faef4..a87c57f 100644
+index 4b07aea..3c3cfe3 100644
 --- a/Lume/Models/Playlist.swift
 +++ b/Lume/Models/Playlist.swift
-@@ -284,6 +284,23 @@ nonisolated enum PlaylistStreamFormat: String, CaseIterable, Identifiable, Codab
+@@ -308,6 +308,23 @@ nonisolated enum PlaylistStreamFormat: String, CaseIterable, Identifiable, Codab
          components.path = String(live.stem) + "." + other.rawValue
          return components.url
      }
@@ -27,10 +27,10 @@ index 24faef4..a87c57f 100644
  
  nonisolated extension URLComponents {
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index b939470..cfa7d15 100644
+index 13326d1..b47aa1d 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -426,11 +426,25 @@ struct FullScreenPlayerView: View {
+@@ -431,11 +431,25 @@ struct FullScreenPlayerView: View {
          case .pending: return nil
          case .notSourced: break
          }
@@ -57,7 +57,7 @@ index b939470..cfa7d15 100644
      /// Lume GF: `media` at its TS address while the first engine retries it so (`gfTSRetry`).
      private func gfAsTS(_ media: PlayableMedia) -> PlayableMedia {
          guard let retry = gfTSRetry, retry.mediaID == media.id, retry.engineAttempt == engineAttempt,
-@@ -491,7 +505,8 @@ struct FullScreenPlayerView: View {
+@@ -496,7 +510,8 @@ struct FullScreenPlayerView: View {
              castingSurface
          } else if let media = displayMedia {
              engineView(for: media)

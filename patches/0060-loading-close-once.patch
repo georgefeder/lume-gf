@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/AetherEngineEngineView.swift b/Lume/Views/Player/AetherEngineEngineView.swift
-index d4beaca..c870dfa 100644
+index 6acec57..8b437f6 100644
 --- a/Lume/Views/Player/AetherEngineEngineView.swift
 +++ b/Lume/Views/Player/AetherEngineEngineView.swift
-@@ -126,8 +126,9 @@ import SwiftUI
+@@ -129,8 +129,9 @@ import SwiftUI
  
                  // Lume GF: a channel that has not started can still be closed, as with the other engines (Georgs,
                  // 15 Nov: a broken channel on the iPhone Duo left only the spinner, nothing to tap)
@@ -14,10 +14,10 @@ index d4beaca..c870dfa 100644
                              .transition(.opacity)
                      }
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 4e9fa21..4dc1f39 100644
+index 8090616..bddf8ae 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -521,8 +521,9 @@ struct KSPlayerEngineView: View {
+@@ -522,8 +522,9 @@ struct KSPlayerEngineView: View {
                          .transition(.opacity)
                  }
  
@@ -30,10 +30,10 @@ index 4e9fa21..4dc1f39 100644
                          .transition(.opacity)
                  }
 diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
-index b3e9552..5dae392 100644
+index 5825811..545f321 100644
 --- a/Lume/Views/Player/LumeEngineEngineView.swift
 +++ b/Lume/Views/Player/LumeEngineEngineView.swift
-@@ -179,9 +179,10 @@ struct LumeEngineEngineView: View {
+@@ -180,9 +180,10 @@ struct LumeEngineEngineView: View {
                      .transition(.opacity)
              }
  

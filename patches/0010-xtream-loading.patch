@@ -1,5 +1,5 @@
 diff --git a/Lume/Services/Diagnostics/PerformanceSignposts.swift b/Lume/Services/Diagnostics/PerformanceSignposts.swift
-index f455ee8..7be34d6 100644
+index 8caf2ad..ac0b2b4 100644
 --- a/Lume/Services/Diagnostics/PerformanceSignposts.swift
 +++ b/Lume/Services/Diagnostics/PerformanceSignposts.swift
 @@ -45,6 +45,8 @@ nonisolated struct PerfSignpost {
@@ -12,7 +12,7 @@ index f455ee8..7be34d6 100644
      static let syncMovies = PerfSignpost("SyncMovies")
      static let syncSeries = PerfSignpost("SyncSeries")
 diff --git a/Lume/Services/Sync/AutoSyncQueue.swift b/Lume/Services/Sync/AutoSyncQueue.swift
-index 660096c..3501fad 100644
+index 5ae8565..fd2f788 100644
 --- a/Lume/Services/Sync/AutoSyncQueue.swift
 +++ b/Lume/Services/Sync/AutoSyncQueue.swift
 @@ -27,18 +27,24 @@ struct SyncJob: Identifiable, Equatable {
@@ -42,18 +42,19 @@ index 660096c..3501fad 100644
      }
  }
  
-@@ -73,11 +79,20 @@ final class AutoSyncQueue {
-     /// What runs one sync. `AutoSync.runSync` in the app; tests supply their own.
-     typealias Runner = (_ playlist: Playlist, _ container: ModelContainer, _ progress: SyncProgress, _ full: Bool) async throws -> Void
+@@ -78,12 +84,21 @@ final class AutoSyncQueue {
+         _ full: Bool
+     ) async throws -> SyncOutcome
  
 -    @ObservationIgnored private let run: Runner
 +    /// Lume GF: the runner with the job's Xtream scope (GFCatalogPlan); a test's own runner ignores it.
 +    private typealias GFRunner = (_ playlist: Playlist, _ container: ModelContainer, _ progress: SyncProgress,
-+                                  _ full: Bool, _ gfScope: GFSyncScope) async throws -> Void
++                                  _ full: Bool, _ gfScope: GFSyncScope) async throws -> SyncOutcome
 +
 +    @ObservationIgnored private let run: GFRunner
+     @ObservationIgnored private let shownContent: ShownContentNotice
  
-     init(run: Runner? = nil) {
+     init(run: Runner? = nil, shownContent: ShownContentNotice? = nil) {
 -        self.run = run ?? { playlist, container, progress, full in
 -            try await AutoSync.runSync(playlist, container: container, progress: progress, full: full)
 +        if let run {
@@ -64,9 +65,9 @@ index 660096c..3501fad 100644
 +                                           gfScope: gfScope)
 +            }
          }
+         self.shownContent = shownContent ?? .shared
      }
- 
-@@ -152,7 +167,20 @@ final class AutoSyncQueue {
+@@ -159,7 +174,20 @@ final class AutoSyncQueue {
              alreadyStarted: attempted.contains(playlist.id)
          ) {
              attempted.insert(playlist.id)
@@ -88,15 +89,16 @@ index 660096c..3501fad 100644
          }
          promoteNextIfIdle(container: context.container)
      }
-@@ -256,7 +284,15 @@ final class AutoSyncQueue {
+@@ -275,7 +303,16 @@ final class AutoSyncQueue {
              var errorMessage: String?
              var wasStopped = false
              do {
--                try await run(entry.playlist, container, progress, entry.job.full)
+-                errorMessage = try await run(entry.playlist, container, progress, entry.job.full).partialFailureMessage
 +                // Lume GF: a sync of this playlist out of sight makes way for this one, and has ended before it starts
 +                // (never two writing the playlist at once)
 +                await GFBackgroundCatalogSync.shared.stop(playlistID: entry.job.id)
-+                try await run(entry.playlist, container, progress, entry.job.full, entry.job.gfScope)
++                errorMessage = try await run(entry.playlist, container, progress, entry.job.full, entry.job.gfScope)
++                    .partialFailureMessage
 +                // Lume GF: a first import's live channels are in; films and series follow out of sight (not after a
 +                // Stop that came as it ended)
 +                if let then = entry.job.gfThen, !Task.isCancelled {
@@ -106,48 +108,123 @@ index 660096c..3501fad 100644
                  // A cancelled network request surfaces as a non-CancellationError.
                  if Task.isCancelled || error is CancellationError {
 diff --git a/Lume/Services/Sync/ContentSyncManager+Prune.swift b/Lume/Services/Sync/ContentSyncManager+Prune.swift
-index cbafd6d..b0e5742 100644
+index 4820555..8cdc12d 100644
 --- a/Lume/Services/Sync/ContentSyncManager+Prune.swift
 +++ b/Lume/Services/Sync/ContentSyncManager+Prune.swift
-@@ -57,6 +57,7 @@ extension ContentSyncManager {
-         guard sweepIsAllowed(playlistId: playlistId, kind: "movie", seenCount: seenIds.count, storedMatching: scope) else {
+@@ -54,12 +54,15 @@ extension ContentSyncManager {
+         guard fetchedCount > 0 else { return }
+         let prefix = playlistId.uuidString
+         let scope = FetchDescriptor<Movie>(predicate: #Predicate { $0.id.starts(with: prefix) })
++        let frozenStored = frozenStoredCount(frozen, counting: frozenMovieCount)
+         guard sweepIsAllowed(
+             playlistId: playlistId, kind: "movie", seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
+-            excludingStored: frozenStoredCount(frozen, counting: frozenMovieCount)
++            excludingStored: frozenStored
+         ) else {
              return
          }
-+        guard !gfNothingStale(seenCount: seenIds.count, storedMatching: scope) else { return } // Lume GF
-         pruneStaleMovies(playlistId: playlistId, seenIds: seenIds)
++        guard !gfNothingStale(seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
++                              excludingStored: frozenStored) else { return } // Lume GF
+         let categories = frozen.categoryIDs
+         sweepMovies(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: categories))
      }
- 
-@@ -67,6 +68,7 @@ extension ContentSyncManager {
-         guard sweepIsAllowed(playlistId: playlistId, kind: "series", seenCount: seenIds.count, storedMatching: scope) else {
+@@ -68,12 +71,15 @@ extension ContentSyncManager {
+         guard fetchedCount > 0 else { return }
+         let prefix = playlistId.uuidString
+         let scope = FetchDescriptor<Series>(predicate: #Predicate { $0.id.starts(with: prefix) })
++        let frozenStored = frozenStoredCount(frozen, counting: frozenSeriesCount)
+         guard sweepIsAllowed(
+             playlistId: playlistId, kind: "series", seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
+-            excludingStored: frozenStoredCount(frozen, counting: frozenSeriesCount)
++            excludingStored: frozenStored
+         ) else {
              return
          }
-+        guard !gfNothingStale(seenCount: seenIds.count, storedMatching: scope) else { return } // Lume GF
-         pruneStaleSeries(playlistId: playlistId, seenIds: seenIds)
++        guard !gfNothingStale(seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
++                              excludingStored: frozenStored) else { return } // Lume GF
+         let categories = frozen.categoryIDs
+         sweepSeries(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: categories))
      }
- 
-@@ -77,9 +79,20 @@ extension ContentSyncManager {
-         guard sweepIsAllowed(playlistId: playlistId, kind: "live", seenCount: seenIds.count, storedMatching: scope) else {
+@@ -82,12 +88,15 @@ extension ContentSyncManager {
+         guard fetchedCount > 0 else { return }
+         let prefix = playlistId.uuidString
+         let scope = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id.starts(with: prefix) })
++        let frozenStored = frozenStoredCount(frozen, counting: frozenLiveCount)
+         guard sweepIsAllowed(
+             playlistId: playlistId, kind: "live", seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
+-            excludingStored: frozenStoredCount(frozen, counting: frozenLiveCount)
++            excludingStored: frozenStored
+         ) else {
              return
          }
-+        guard !gfNothingStale(seenCount: seenIds.count, storedMatching: scope) else { return } // Lume GF
-         pruneStaleLiveStreams(playlistId: playlistId, seenIds: seenIds)
++        guard !gfNothingStale(seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
++                              excludingStored: frozenStored) else { return } // Lume GF
+         let categories = frozen.categoryIDs
+         sweepLiveStreams(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: categories))
+     }
+@@ -101,6 +110,18 @@ extension ContentSyncManager {
+         return count(frozen.categoryIDs)
      }
  
 +    /// Lume GF: every id the payload carried is stored by now (the batches insert the missing ones, and a failed save
 +    /// ends the phase), so as many stored rows as seen ids means none is stale: the sweep, which reads every stored row
-+    /// of the kind in pages, has nothing to delete.
-+    private func gfNothingStale(seenCount: Int, storedMatching descriptor: FetchDescriptor<some PersistentModel>) -> Bool {
++    /// of the kind in pages, has nothing to delete. Lume 3.6: the rows of hidden categories (neither written nor swept)
++    /// are left out of both counts, as its coverage gate does.
++    private func gfNothingStale(seenCount: Int, storedMatching descriptor: FetchDescriptor<some PersistentModel>,
++                                excludingStored frozenStored: Int) -> Bool {
 +        let context = ModelContext(modelContainer)
-+        guard let stored = try? context.fetchCount(descriptor), stored == seenCount else { return false }
-+        Logger.database.info("Lume GF: prune skipped, \(stored) stored rows all in the payload")
++        guard let stored = try? context.fetchCount(descriptor), stored - frozenStored == seenCount else { return false }
++        Logger.database.info("Lume GF: prune skipped, \(stored - frozenStored) stored rows all in the payload")
 +        return true
 +    }
 +
      // MARK: - Per-kind sweeps
  
      /// Deletes movies for `playlistId` whose id is absent from `seenIds`.
+diff --git a/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift b/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift
+index 74a1097..40595b8 100644
+--- a/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift
++++ b/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift
+@@ -39,7 +39,10 @@ extension ContentSyncManager {
+         reuseUnchanged: Bool,
+         skip: SyncSkipSet
+     ) async throws -> [SyncStep] {
+-        let phases = XtreamDigestStore.Endpoint.syncOrder.filter { !skip.skipsKind($0.categoryType) }
++        // Lume GF: and only the kinds this sync fetches (GFSyncScope)
++        let phases = XtreamDigestStore.Endpoint.syncOrder.filter {
++            !skip.skipsKind($0.categoryType) && gfFetches($0.categoryType)
++        }
+ 
+         var failed: [SyncStep] = []
+         // Held outside the loop's task so a cancelled sync takes the next
+@@ -49,6 +52,8 @@ extension ContentSyncManager {
+ 
+         try await withTaskCancellationHandler {
+             for (index, endpoint) in phases.enumerated() {
++                // Lume GF: out of sight, films and series start only while nothing plays here (live channels don't wait)
++                if endpoint != .live { try await gfWaitWhilePlaying() }
+                 if index > 0, !prefetch.isHolding { try await spaceContentPhaseRequests() }
+                 let interval = Perf.begin(endpoint.syncSignpost)
+                 defer { Perf.end(interval) }
+@@ -71,13 +76,15 @@ extension ContentSyncManager {
+                         )
+                     }
+ 
+-                    if index + 1 < phases.count {
++                    // Lume GF: out of sight, no download ahead (films and series start only while nothing plays here)
++                    if index + 1 < phases.count, !gfBackground {
+                         prefetch.hold(prefetchXtreamPhase(
+                             phases[index + 1], playlist: playlist, playlistId: playlistId, reuseUnchanged: reuseUnchanged, skip: skip
+                         ))
+                     }
+ 
+                     try await importXtreamPhase(payload, playlistId: playlistId, progress: progress, skip: skip)
++                    if endpoint == .live { Perf.event(.gfLiveChannelsReady) } // Lume GF: what a viewer waits for
+                 }
+             }
+         } onCancel: {
 diff --git a/Lume/Services/Sync/ContentSyncManager.swift b/Lume/Services/Sync/ContentSyncManager.swift
-index 32fc2e7..8c9ca5e 100644
+index 9b2e62d..b9ed770 100644
 --- a/Lume/Services/Sync/ContentSyncManager.swift
 +++ b/Lume/Services/Sync/ContentSyncManager.swift
 @@ -21,6 +21,10 @@ actor ContentSyncManager {
@@ -175,7 +252,7 @@ index 32fc2e7..8c9ca5e 100644
          self.modelContainer = modelContainer
          self.xtreamClient = xtreamClient
          self.webdavClient = webdavClient
-@@ -64,7 +72,10 @@ actor ContentSyncManager {
+@@ -74,7 +82,10 @@ actor ContentSyncManager {
          } catch {
              // An aborted sync isn't a failure: restore the playlist to idle so it
              // can be retried cleanly, rather than wedging it in the error state.
@@ -187,7 +264,7 @@ index 32fc2e7..8c9ca5e 100644
                  Logger.database.info("Sync cancelled for playlist \(playlistId)")
                  markPlaylistIdle(playlistId: playlistId)
              } else {
-@@ -96,8 +107,12 @@ actor ContentSyncManager {
+@@ -112,8 +123,12 @@ actor ContentSyncManager {
              throw SyncError.playlistNotFound
          }
  
@@ -200,51 +277,92 @@ index 32fc2e7..8c9ca5e 100644
 +            try statusContext.save()
 +        }
  
-         switch playlist.sourceType {
-         case .xtream:
-@@ -119,6 +134,7 @@ actor ContentSyncManager {
+         let skip = SyncSkipResolver.resolve(playlistId: playlistId, catalog: modelContainer, profiles: profiles)
+         logSkipSet(skip, playlistId: playlistId)
+@@ -146,6 +161,9 @@ actor ContentSyncManager {
          // Every source writes the same unread history rows (see the method).
          purgeCatalogHistory()
  
-+        guard !gfFilmsAndSeriesOnly else { return }
++        // Lume GF: films and series alone leave the playlist's status, sync date and partial-failure note as the live
++        // sync set them (their own failures show only in the log)
++        guard !gfFilmsAndSeriesOnly else { return SyncOutcome(failedSteps: failedSteps) }
          let doneContext = ModelContext(modelContainer)
          doneContext.autosaveEnabled = false
          if let dpl = try doneContext.fetch(
-@@ -133,23 +149,60 @@ actor ContentSyncManager {
-     /// The Xtream pipeline: authenticate, then pull categories and content
-     /// through the provider's JSON API.
-     private func performXtreamSync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?, full: Bool) async throws {
+@@ -179,20 +197,78 @@ actor ContentSyncManager {
+         full: Bool,
+         skip: SyncSkipSet
+     ) async throws -> [SyncStep] {
 -        await progress?.start(.authenticating)
 -        let authResponse = try await xtreamClient.getInfo(playlist: playlist)
 -        updatePlaylistInfo(playlistId, with: authResponse)
 -        await progress?.complete(.authenticating)
--
--        try await syncAllCategories(for: playlist, playlistId: playlistId, progress: progress, full: full)
--
-         // Serialized and spaced apart on purpose — see
-         // `spaceContentPhaseRequests` for the connection-cap reason.
-         // A manual full sync re-imports every phase; a scheduled one skips a
-         // phase whose payload is byte-identical to its last import.
-         let reuse = !full
-+        // Lume GF: live channels first (Lume fetched them last, after ~115 MB of films and series), then films and
-+        // series, which a background sync starts only while nothing plays here (GFCatalogPlan)
++        // Lume GF: what this sync fetches (GFSyncScope): a first import's live channels alone, then its films and
++        // series out of sight, which start only while nothing plays here (GFCatalogPlan). Films and series alone
++        // sign in again only through their own requests.
 +        if gfScope.includesLive {
 +            await progress?.start(.authenticating)
 +            let authResponse = try await xtreamClient.getInfo(playlist: playlist)
 +            updatePlaylistInfo(playlistId, with: authResponse)
 +            await progress?.complete(.authenticating)
++        }
+ 
+         // Every category list, hidden ones included, so Content Management
+-        // can show them again.
+-        try await syncAllCategories(for: playlist, playlistId: playlistId, progress: progress, full: full)
++        // can show them again (Lume GF: those of the kinds this sync fetches).
++        try await gfSyncCategories(for: playlist, playlistId: playlistId, progress: progress)
+ 
+         // A manual full sync re-imports every phase; a scheduled one skips a
+         // phase whose payload is byte-identical to its last import.
+-        return try await syncXtreamContent(
++        let failed = try await syncXtreamContent(
+             playlist: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: !full, skip: skip
+         )
++        // Lume GF: films and series are in, so the daily out-of-sight sync waits a day (not after a failed phase)
++        if gfScope.includesVOD, !failed.contains(.movies), !failed.contains(.series) {
++            GFCatalogStamps.markVODSynced(playlistId)
++        }
++        return failed
++    }
 +
++    /// Lume GF: a films-and-series-only sync of an Xtream playlist (`GFSyncScope.vod`).
++    private var gfFilmsAndSeriesOnly: Bool {
++        gfScope == .vod
++    }
++
++    /// Lume GF: whether this sync fetches a kind's content (`GFSyncScope`), beside the kinds a hidden tab skips.
++    func gfFetches(_ type: CategoryType) -> Bool {
++        switch type {
++        case .live: gfScope.includesLive
++        case .vod, .series: gfScope.includesVOD
++        }
++    }
++
++    /// Lume GF: a background sync's films and series start only while no video plays on this device (a phase already
++    /// downloading finishes: Georgs' account allows two connections).
++    func gfWaitWhilePlaying() async throws {
++        guard gfBackground else { return }
++        while await MainActor.run(body: { ContentIndexingService.shared.isPlaybackActive }) {
++            try await Task.sleep(for: .seconds(15))
++        }
++    }
++
++    /// Lume GF: the category lists of the kinds this sync fetches (live alone for a first import, films and series alone
++    /// out of sight after it), in Lume's order.
++    private func gfSyncCategories(for playlist: Playlist, playlistId: UUID, progress: SyncProgress?) async throws {
++        guard gfScope != .all else {
++            try await syncAllCategories(for: playlist, playlistId: playlistId, progress: progress)
++            return
++        }
++        if gfScope.includesLive {
 +            Logger.database.info("Starting Live TV category sync")
 +            await progress?.start(.liveCategories)
 +            try await syncLiveCategories(for: playlist, playlistId: playlistId, progress: progress)
 +            await progress?.complete(.liveCategories)
-+            try await syncLiveStreams(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
-+            Perf.event(.gfLiveChannelsReady)
 +        }
 +        guard gfScope.includesVOD else { return }
-+        if gfScope.includesLive { try await spaceContentPhaseRequests() }
-+
-+        try await gfWaitWhilePlaying()
++        try await gfWaitWhilePlaying() // films and series alone, out of sight: only while nothing plays here
 +        Logger.database.info("Starting VOD category sync")
 +        await progress?.start(.movieCategories)
 +        try await syncVODCategories(for: playlist, playlistId: playlistId, progress: progress)
@@ -254,66 +372,43 @@ index 32fc2e7..8c9ca5e 100644
 +        await progress?.start(.seriesCategories)
 +        try await syncSeriesCategories(for: playlist, playlistId: playlistId, progress: progress)
 +        await progress?.complete(.seriesCategories)
-+
-+        try await gfWaitWhilePlaying()
-         try await syncMovies(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
-         try await spaceContentPhaseRequests()
-+        try await gfWaitWhilePlaying()
-         try await syncSeries(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
--        try await spaceContentPhaseRequests()
--        try await syncLiveStreams(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
-+        GFCatalogStamps.markVODSynced(playlistId)
-+    }
-+
-+    /// Lume GF: a films-and-series-only sync of an Xtream playlist (`GFSyncScope.vod`).
-+    private var gfFilmsAndSeriesOnly: Bool {
-+        gfScope == .vod
-+    }
-+
-+    /// Lume GF: a background sync's films and series start only while no video plays on this device (a phase already
-+    /// downloading finishes: Georgs' account allows two connections).
-+    private func gfWaitWhilePlaying() async throws {
-+        guard gfBackground else { return }
-+        while await MainActor.run(body: { ContentIndexingService.shared.isPlaybackActive }) {
-+            try await Task.sleep(for: .seconds(15))
-+        }
      }
  
      func syncAllCategories(for playlist: Playlist, playlistId: UUID, progress: SyncProgress? = nil, full _: Bool = false) async throws {
 diff --git a/Lume/Services/Sync/SyncFrequency.swift b/Lume/Services/Sync/SyncFrequency.swift
-index c95ea2c..1724178 100644
+index f2bf8e5..9762142 100644
 --- a/Lume/Services/Sync/SyncFrequency.swift
 +++ b/Lume/Services/Sync/SyncFrequency.swift
-@@ -245,13 +245,14 @@ extension AutoSync {
+@@ -320,13 +320,14 @@ extension AutoSync {
          _ playlist: Playlist,
          container: ModelContainer,
          progress: SyncProgress? = nil,
 -        full: Bool = false
 +        full: Bool = false,
 +        gfScope: GFSyncScope = .all // Lume GF: what an Xtream sync fetches (GFCatalogPlan)
-     ) async throws {
+     ) async throws -> SyncOutcome {
          let epgSync = EPGSyncService.shared
          epgSync.contentSyncDidStart()
          var succeeded = false
          defer { epgSync.contentSyncDidFinish(succeeded: succeeded) }
 -        let syncManager = ContentSyncManager(modelContainer: container)
 +        let syncManager = ContentSyncManager(modelContainer: container, gfScope: gfScope)
-         try await BackgroundActivity.perform("Playlist sync") {
-             try await syncManager.syncPlaylist(playlist, progress: progress, full: full)
-         }
+         let profiles = profileHiddenStateSource()
+         let outcome = try await BackgroundActivity.perform("Playlist sync") {
+             try await syncManager.syncPlaylist(playlist, progress: progress, full: full, profiles: profiles)
 diff --git a/Lume/Services/Sync/SyncProgress.swift b/Lume/Services/Sync/SyncProgress.swift
-index c358ff9..aadbe97 100644
+index cd86920..3e91a18 100644
 --- a/Lume/Services/Sync/SyncProgress.swift
 +++ b/Lume/Services/Sync/SyncProgress.swift
-@@ -57,9 +57,18 @@ enum SyncStep: Int, CaseIterable, Identifiable {
+@@ -58,9 +58,18 @@ enum SyncStep: Int, CaseIterable, Identifiable {
      /// Emby and Plex, whose pipelines have the same shape.
      static let mediaServerSteps: [SyncStep] = [.authenticating, .movies, .series]
  
 -    static func steps(for sourceType: PlaylistSourceType, full: Bool = false) -> [SyncStep] {
-+    /// Lume GF: an Xtream sync's steps for what it fetches, live first (GFSyncScope).
++    /// Lume GF: an Xtream sync's steps for what it fetches (GFSyncScope); everything in Lume's order.
 +    static func gfXtreamSteps(_ scope: GFSyncScope) -> [SyncStep] {
 +        switch scope {
-+        case .all: [.authenticating, .liveCategories, .liveStreams, .movieCategories, .seriesCategories, .movies, .series]
++        case .all: xtreamSteps
 +        case .live: [.authenticating, .liveCategories, .liveStreams]
 +        case .vod: [.movieCategories, .seriesCategories, .movies, .series]
 +        }

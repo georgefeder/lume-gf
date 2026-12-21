@@ -1,30 +1,39 @@
 diff --git a/Lume/Views/Player/AVPlayerControlsOverlay.swift b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-index a3a771d..d9b20b3 100644
+index 581f826..c579c85 100644
 --- a/Lume/Views/Player/AVPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-@@ -89,9 +89,16 @@ import SwiftUI
+@@ -94,12 +94,22 @@ import SwiftUI
  
                  pipButton
  
 +                // Lume GF: beside them on the iPhone Duo's outer screen, whose camera is at the top right
 +                if GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton(player: coordinator.player)
 +                }
 +
                  Spacer()
  
+-                #if os(iOS)
+-                    PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
+-                #endif
 -                PlayerCastButton(player: coordinator.player)
 +                if !GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton(player: coordinator.player)
 +                }
              }
-             .padding(.horizontal, 20)
-             .padding(.top, 12)
+             .padding(.horizontal, metrics.horizontalPadding)
+             .padding(.top, metrics.topPadding)
 diff --git a/Lume/Views/Player/AVPlayerEngineView.swift b/Lume/Views/Player/AVPlayerEngineView.swift
-index 8826c21..f1ec0ae 100644
+index 4296738..e837607 100644
 --- a/Lume/Views/Player/AVPlayerEngineView.swift
 +++ b/Lume/Views/Player/AVPlayerEngineView.swift
-@@ -128,6 +128,8 @@ struct AVPlayerEngineView: View {
+@@ -129,6 +129,8 @@ struct AVPlayerEngineView: View {
  
              if isControlsVisible, !loadFailed {
                  controlsOverlay
@@ -33,7 +42,7 @@ index 8826c21..f1ec0ae 100644
                      .transition(.opacity.animation(.easeInOut(duration: 0.2)))
              }
  
-@@ -160,6 +162,7 @@ struct AVPlayerEngineView: View {
+@@ -161,6 +163,7 @@ struct AVPlayerEngineView: View {
                      onRetry: { retryPlayback() },
                      onClose: { closePlayer() }
                  )
@@ -42,54 +51,72 @@ index 8826c21..f1ec0ae 100644
              }
          }
 diff --git a/Lume/Views/Player/EngineControlsOverlay.swift b/Lume/Views/Player/EngineControlsOverlay.swift
-index 605e576..5b1406e 100644
+index d8fa7d1..7f83c12 100644
 --- a/Lume/Views/Player/EngineControlsOverlay.swift
 +++ b/Lume/Views/Player/EngineControlsOverlay.swift
-@@ -129,9 +129,16 @@ import SwiftUI
+@@ -147,12 +147,22 @@ import SwiftUI
  
                  pipButton
  
 +                // Lume GF: beside them on the iPhone Duo's outer screen, whose camera is at the top right
 +                if GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton()
 +                }
 +
                  Spacer()
  
+-                #if os(iOS)
+-                    PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
+-                #endif
 -                PlayerCastButton()
 +                if !GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton()
 +                }
              }
-             .padding(.horizontal, 20)
-             .padding(.top, 12)
+             .padding(.horizontal, metrics.horizontalPadding)
+             .padding(.top, metrics.topPadding)
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index 57931ae..2e6f619 100644
+index ed8acf7..66bd015 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-@@ -116,9 +116,16 @@ import SwiftUI
+@@ -121,12 +121,22 @@ import SwiftUI
  
                  pipButton
  
 +                // Lume GF: beside them on the iPhone Duo's outer screen, whose camera is at the top right
 +                if GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton()
 +                }
 +
                  Spacer()
  
+-                #if os(iOS)
+-                    PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
+-                #endif
 -                PlayerCastButton()
 +                if !GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton()
 +                }
              }
-             .padding(.horizontal, 20)
-             .padding(.top, 12)
+             .padding(.horizontal, metrics.horizontalPadding)
+             .padding(.top, metrics.topPadding)
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 83008a3..b67e1c0 100644
+index 8544485..635223c 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -505,6 +505,9 @@ struct KSPlayerEngineView: View {
+@@ -506,6 +506,9 @@ struct KSPlayerEngineView: View {
                  if isControlsVisible, hasStartedPlayback && !loadFailed || GFTabletop.demoFold {
                      controlsOverlay
                          .gfTabletopArea(gfTabletop?.panel, from: .bottom, bottomInset: gfTabletop?.bottomInset ?? 0)
@@ -99,7 +126,7 @@ index 83008a3..b67e1c0 100644
                          .transition(.opacity.animation(.easeInOut(duration: 0.2)))
                  }
  
-@@ -515,6 +518,13 @@ struct KSPlayerEngineView: View {
+@@ -516,6 +519,13 @@ struct KSPlayerEngineView: View {
                  if isBuffering {
                      PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
                          .gfTabletopArea(gfTabletop?.video, from: .top)
@@ -113,7 +140,7 @@ index 83008a3..b67e1c0 100644
                          .transition(.opacity)
                  }
  
-@@ -525,6 +535,7 @@ struct KSPlayerEngineView: View {
+@@ -526,6 +536,7 @@ struct KSPlayerEngineView: View {
                          onClose: { closePlayer() }
                      )
                      .gfTabletopArea(gfTabletop?.video, from: .top)
@@ -122,10 +149,10 @@ index 83008a3..b67e1c0 100644
                  }
              }
 diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
-index 95cf129..b3e9552 100644
+index 1bc9faf..5825811 100644
 --- a/Lume/Views/Player/LumeEngineEngineView.swift
 +++ b/Lume/Views/Player/LumeEngineEngineView.swift
-@@ -145,6 +145,8 @@ struct LumeEngineEngineView: View {
+@@ -146,6 +146,8 @@ struct LumeEngineEngineView: View {
              // behind its Play button.
              if isControlsVisible, coordinator.hasStartedPlayback, !loadFailed {
                  controlsOverlay
@@ -134,7 +161,7 @@ index 95cf129..b3e9552 100644
                      .transition(.opacity.animation(.easeInOut(duration: 0.2)))
              }
  
-@@ -173,15 +175,25 @@ struct LumeEngineEngineView: View {
+@@ -174,15 +176,25 @@ struct LumeEngineEngineView: View {
  
              if coordinator.isBuffering, !loadFailed {
                  PlayerLoadingIndicator(title: coordinator.hasStartedPlayback ? nil : media.title, onClose: closePlayer)
@@ -161,32 +188,41 @@ index 95cf129..b3e9552 100644
              }
          }
 diff --git a/Lume/Views/Player/VLCPlayerControlsOverlay.swift b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-index d0b317a..7f335f7 100644
+index d068989..6b2c08d 100644
 --- a/Lume/Views/Player/VLCPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-@@ -92,9 +92,16 @@ import VLCKit
+@@ -97,12 +97,22 @@ import VLCKit
  
                  pipButton
  
 +                // Lume GF: beside them on the iPhone Duo's outer screen, whose camera is at the top right
 +                if GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton()
 +                }
 +
                  Spacer()
  
+-                #if os(iOS)
+-                    PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
+-                #endif
 -                PlayerCastButton()
 +                if !GFTabletop.topButtonsOnTheLeft {
++                    #if os(iOS)
++                        PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
++                    #endif
 +                    PlayerCastButton()
 +                }
              }
-             .padding(.horizontal, 20)
-             .padding(.top, 12)
+             .padding(.horizontal, metrics.horizontalPadding)
+             .padding(.top, metrics.topPadding)
 diff --git a/Lume/Views/Player/VLCPlayerEngineView.swift b/Lume/Views/Player/VLCPlayerEngineView.swift
-index 8d3a578..f1e1745 100644
+index 092ec68..8e5cc82 100644
 --- a/Lume/Views/Player/VLCPlayerEngineView.swift
 +++ b/Lume/Views/Player/VLCPlayerEngineView.swift
-@@ -142,6 +142,8 @@ struct VLCPlayerEngineView: View {
+@@ -143,6 +143,8 @@ struct VLCPlayerEngineView: View {
  
              if isControlsVisible, !loadFailed {
                  controlsOverlay
@@ -195,7 +231,7 @@ index 8d3a578..f1e1745 100644
                      .transition(.opacity.animation(.easeInOut(duration: 0.2)))
              }
  
-@@ -174,6 +176,7 @@ struct VLCPlayerEngineView: View {
+@@ -175,6 +177,7 @@ struct VLCPlayerEngineView: View {
                      onRetry: { retryPlayback() },
                      onClose: { closePlayer() }
                  )

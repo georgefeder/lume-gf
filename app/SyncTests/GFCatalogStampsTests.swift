@@ -12,9 +12,9 @@ struct GFCatalogStampsTests {
         #expect(GFCatalogStamps.vodSyncedAt(b, defaults: defaults) == nil)
     }
 
-    @Test func `the sync cover lists live channels first, and only them for a first sync's cover`() {
+    @Test func `the sync cover lists only live channels for a first sync's cover, everything in Lume's order else`() {
         #expect(SyncStep.steps(for: .xtream, gfScope: .live) == [.authenticating, .liveCategories, .liveStreams])
-        #expect(Array(SyncStep.steps(for: .xtream).prefix(3)) == [.authenticating, .liveCategories, .liveStreams])
+        #expect(SyncStep.steps(for: .xtream) == SyncStep.xtreamSteps) // Lume 3.6: category lists first, live first
         #expect(SyncStep.steps(for: .xtream, gfScope: .vod) == [.movieCategories, .seriesCategories, .movies, .series])
     }
 }

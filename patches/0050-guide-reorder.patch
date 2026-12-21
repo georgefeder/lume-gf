@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift b/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift
-index 706f8c4..78011ad 100644
+index a15d54e..ab53966 100644
 --- a/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift
 @@ -79,9 +79,9 @@ struct EPGColumnCells: View, Equatable {
@@ -15,10 +15,10 @@ index 706f8c4..78011ad 100644
      }
  
 diff --git a/Lume/Views/LiveTV/EPG/EPGGuideView.swift b/Lume/Views/LiveTV/EPG/EPGGuideView.swift
-index 396a00a..e24bf28 100644
+index 8a6f118..5ea2183 100644
 --- a/Lume/Views/LiveTV/EPG/EPGGuideView.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGGuideView.swift
-@@ -131,6 +131,10 @@ struct EPGGuideView: View {
+@@ -187,6 +187,10 @@ private struct EPGGuideContent: View {
          .task(id: "\(channels.count)-\(epgSync.isSyncing)-\(epgSync.gfNowReady)") { // Lume GF: and once on now
              await loadListings(for: channels)
          }

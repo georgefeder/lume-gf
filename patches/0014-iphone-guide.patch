@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift b/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
-index 3ad23ec..0eb47ce 100644
+index 31cb6f4..46f4ee4 100644
 --- a/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
-@@ -68,12 +68,13 @@ struct EPGChannelCell: View {
+@@ -82,12 +82,13 @@ struct EPGChannelCell: View {
          }
      }
  
@@ -18,7 +18,7 @@ index 3ad23ec..0eb47ce 100644
          }
      }
  
-@@ -190,6 +191,8 @@ struct EPGTimeRuler: View {
+@@ -204,6 +205,8 @@ struct EPGTimeRuler: View {
      let metrics: EPGMetrics
      /// Observed for `mirror` (moves) and `window` (block crossings).
      let sync: EPGScrollSync
@@ -27,7 +27,7 @@ index 3ad23ec..0eb47ce 100644
  
      var body: some View {
          let mirrorX = sync.mirror.x
-@@ -197,14 +200,22 @@ struct EPGTimeRuler: View {
+@@ -211,15 +214,23 @@ struct EPGTimeRuler: View {
          // Moves with the now line, which ticks every minute; the labels the
          // pill would cover step aside with it.
          TimelineView(.everyMinute) { context in
@@ -40,11 +40,12 @@ index 3ad23ec..0eb47ce 100644
                  ForEach(ticks, id: \.self) { tick in
 +                    let tickX = timeline.x(for: tick) - mirrorX
                      label(tick)
--                        .opacity(EPGTimeline.tickIsCoveredByNowPill(tick, now: context.date) ? 0 : 1)
--                        .offset(x: timeline.x(for: tick) - mirrorX)
-+                        .opacity(EPGTimeline.tickIsCoveredByNowPill(tick, now: context.date)
+-                        .opacity(EPGTimeline.tickIsCoveredByNowPill(tick, now: context.date) || isCoveredByDayLabel(tick) ? 0 : 1)
++                        .opacity(EPGTimeline.tickIsCoveredByNowPill(tick, now: context.date) || isCoveredByDayLabel(tick)
 +                            || GFGuideGlass.labelUnderPinnedPill(labelX: tickX, nowX: nowX, pillCenter: pillX,
 +                                                                 pillWidth: gfPillWidth) ? 0 : 1)
+                         .accessibilityHidden(isCoveredByDayLabel(tick))
+-                        .offset(x: timeline.x(for: tick) - mirrorX)
 +                        .offset(x: tickX)
                  }
 -                EPGNowPill(date: context.date, metrics: metrics)
@@ -54,7 +55,7 @@ index 3ad23ec..0eb47ce 100644
              }
              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
          }
-@@ -230,6 +241,8 @@ struct EPGTimeRuler: View {
+@@ -256,6 +267,8 @@ struct EPGTimeRuler: View {
  struct EPGNowPill: View {
      let date: Date
      let metrics: EPGMetrics
@@ -63,7 +64,7 @@ index 3ad23ec..0eb47ce 100644
  
      var body: some View {
          Text(date, format: .dateTime.hour().minute())
-@@ -239,6 +252,7 @@ struct EPGNowPill: View {
+@@ -265,6 +278,7 @@ struct EPGNowPill: View {
              .padding(.vertical, metrics.headerHeight * 0.11)
              .background(Capsule().fill(LiveTVPalette.accent))
              .fixedSize()
@@ -72,27 +73,25 @@ index 3ad23ec..0eb47ce 100644
              // Zero-width and centred on its point: an alignment guide
              // would widen the ruler's stack leftwards by half the pill
 diff --git a/Lume/Views/LiveTV/EPG/EPGGrid.swift b/Lume/Views/LiveTV/EPG/EPGGrid.swift
-index 327e5e3..981ca99 100644
+index 978b8b1..52fe58f 100644
 --- a/Lume/Views/LiveTV/EPG/EPGGrid.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGGrid.swift
-@@ -94,9 +94,13 @@ struct EPGGrid: View, Equatable {
+@@ -92,7 +92,12 @@ struct EPGGrid: View, Equatable {
                  // move instead (see EPGGridScroller.requestScroll).
-                 sync.mirror = clamped
+                 sync.setMirror(clamped, timeline: timeline, metrics: metrics, now: now)
              #endif
+-            sync.updateRealizeWindows(offset: clamped, viewport: new.size, metrics: metrics)
 +            // Lume GF: on iPhone the programmes under the glass channel column are seen too, so they are built
 +            let lead = GFGuideGlass.isTV ? 0 : GFGuideGlass.underColumnLead(
 +                columnWidth: metrics.channelColumnWidth, gap: metrics.channelColumnGap
 +            )
-             let window = EPGRealizeWindow.around(
--                offset: clamped.x,
--                viewport: new.width,
-+                offset: clamped.x - lead,
-+                viewport: new.width + lead,
-                 blockLength: 30 * metrics.pointsPerMinute
-             )
-             if sync.window != window {
++            sync.updateRealizeWindows(offset: CGPoint(x: clamped.x - lead, y: clamped.y),
++                                      viewport: CGSize(width: new.width + lead, height: new.height), metrics: metrics)
+         }
+         .onAppear {
+             guard !didInitialScroll else { return }
 diff --git a/Lume/Views/LiveTV/EPG/EPGGridScroller.swift b/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
-index 714c2f5..2521970 100644
+index e38ce76..b400787 100644
 --- a/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
 @@ -102,8 +102,22 @@ struct EPGGridScroller: View {
@@ -119,7 +118,7 @@ index 714c2f5..2521970 100644
                      // Lume GF: programmes blur and fade out as they reach the channel column (Georgs on build 21)
                      .modifier(GFGridLeadingBlur(width: GFGuideGlass.gridEdge(tv: true)))
 diff --git a/Lume/Views/LiveTV/EPG/EPGProgramRows.swift b/Lume/Views/LiveTV/EPG/EPGProgramRows.swift
-index 991a2d7..fcd4730 100644
+index d92d01d..26faca5 100644
 --- a/Lume/Views/LiveTV/EPG/EPGProgramRows.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGProgramRows.swift
 @@ -79,8 +79,16 @@ struct EPGRows: View, Equatable {

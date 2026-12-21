@@ -86,8 +86,11 @@ final class GFBackgroundCatalogSync {
         var succeeded = false
         do {
             let manager = ContentSyncManager(modelContainer: container, gfScope: job.scope, gfBackground: true)
+            // Lume 3.6: the hidden tabs and categories every profile shares, as the sync in sight reads them, so both
+            // skip the same rows and an unchanged payload stays unchanged for both (its digest carries the skip set)
+            let profiles = AutoSync.profileHiddenStateSource()
             try await BackgroundActivity.perform("Playlist sync (background)") {
-                try await manager.syncPlaylist(playlist)
+                try await manager.syncPlaylist(playlist, profiles: profiles)
             }
             succeeded = true
             ContentIndexingService.shared.kick(after: .seconds(3))

@@ -12,7 +12,7 @@ index 0ef144e..8f1c0af 100644
                  if !LumeApp.isTestOrPreviewHost {
                      GoogleCastProvider.configure()
 diff --git a/Lume/Views/Home/HomeView.swift b/Lume/Views/Home/HomeView.swift
-index ec4ca09..bd8b158 100644
+index fee8e7d..366e464 100644
 --- a/Lume/Views/Home/HomeView.swift
 +++ b/Lume/Views/Home/HomeView.swift
 @@ -227,6 +227,7 @@ struct HomeView: View {
@@ -23,14 +23,14 @@ index ec4ca09..bd8b158 100644
              .libraryToolbar(config: LibraryToolbarConfiguration(
                  playlists: playlists,
                  selectedPlaylistID: $selectedPlaylistID,
-@@ -290,7 +291,10 @@ struct HomeView: View {
+@@ -288,7 +289,10 @@ struct HomeView: View {
      /// The horizontal rails, shared by the iOS/macOS scroll layout and the tvOS
      /// immersive home. Rows render in the user's chosen order (Settings › Layout ›
      /// Home); each only appears when it has content.
 +    @ViewBuilder
      private var homeRows: some View {
 +        // Lume GF: the followed shows' next airings (GFComingUpRow, Georgs 4 Nov)
-+        GFComingUpRow(onPlay: playChannel)
++        GFComingUpRow(onPlay: { playChannel($0, scope: nil) }) // Lume 3.6: no Live TV list to surf
          ForEach(HomeLayoutSettings.resolve(orderRaw: sectionOrderRaw)) { section in
              homeRow(for: section)
          }
