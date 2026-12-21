@@ -30,7 +30,7 @@ index fee8e7d..366e464 100644
 +    @ViewBuilder
      private var homeRows: some View {
 +        // Lume GF: the followed shows' next airings (GFComingUpRow, Georgs 4 Nov)
-+        GFComingUpRow(onPlay: playChannel)
++        GFComingUpRow(onPlay: { playChannel($0, scope: nil) }) // Lume 3.6: no Live TV list to surf
          ForEach(HomeLayoutSettings.resolve(orderRaw: sectionOrderRaw)) { section in
              homeRow(for: section)
          }
