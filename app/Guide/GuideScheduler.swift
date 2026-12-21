@@ -95,7 +95,17 @@ final class GuideScheduler {
     func nextCheck() -> Date {
         let raw = UserDefaults.standard.string(forKey: SyncFrequency.epgStorageKey) ?? ""
         return GuideClock.nextCheck(states: enabledStates(), followServer: GuideSettings.followServer,
-                                    interval: SyncFrequency.resolveEPG(raw).interval)
+                                    interval: Self.interval(EPGSyncFrequency.resolve(raw)))
+    }
+
+    /// Lume 3.6's guide intervals (six hours to weekly; a stored two hours or manual reads as daily, as in its settings).
+    static func interval(_ frequency: EPGSyncFrequency) -> TimeInterval {
+        switch frequency {
+        case .sixHours: SyncFrequency.sixHours.interval
+        case .daily: SyncFrequency.daily.interval
+        case .everyThreeDays: SyncFrequency.everyThreeDays.interval
+        case .weekly: SyncFrequency.weekly.interval
+        }
     }
 
     func isDue(now: Date = Date()) -> Bool {

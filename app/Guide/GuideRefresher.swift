@@ -44,7 +44,9 @@ nonisolated final class GuideRefresher {
         self.now = now
     }
 
-    func refresh(sourceID: UUID, url: String, knownChannelIDs: Set<String>, force: Bool) async throws -> Outcome {
+    /// `userAgent`: the source's playlist's own (Lume 3.6), nil for the usual one.
+    func refresh(sourceID: UUID, url: String, userAgent: String? = nil, knownChannelIDs: Set<String>,
+                 force: Bool) async throws -> Outcome {
         // one report per refresh, from the outermost call (the full-guide fallback calls this again)
         let reports = timing == nil
         if reports { timing = GFGuideTiming(kind: Self.wholeImportAllowed ? "app" : "wake") }
@@ -78,7 +80,8 @@ nonisolated final class GuideRefresher {
         do {
             answer = try await fetcher.fetch(urlString: since.map { GuideDelta.url(url, since: $0) } ?? url,
                                              etag: conditional && since == nil ? state.etag : nil,
-                                             lastModified: conditional ? state.lastModified : nil)
+                                             lastModified: conditional ? state.lastModified : nil,
+                                             userAgent: userAgent)
         } catch {
             // iOS ending a background wake mid-download is no failure of the guide (it showed as "last check failed
             // (NSURLErrorDomain -999)")
@@ -115,7 +118,8 @@ nonisolated final class GuideRefresher {
                         states.update(sourceID) { $0.recordFailure("change file instead of the guide", at: now()) }
                         throw Failure.incompleteFile
                     }
-                    return try await refresh(sourceID: sourceID, url: url, knownChannelIDs: knownChannelIDs,
+                    return try await refresh(sourceID: sourceID, url: url, userAgent: userAgent,
+                                             knownChannelIDs: knownChannelIDs,
                                              force: true)
                 }
                 // channels changed since the last whole import: their key stays the old one, so the whole import they
@@ -276,7 +280,7 @@ nonisolated final class GuideRefresher {
         // drops what ended 12 hours ago and is no longer in the file, so a day keeps at least as much as a whole
         // import would.
         let cleared = GuideListingApplier(container: container)
-            .deleteEnded(before: now().addingTimeInterval(-GuideListingApplier.pruneAfter))
+            .deleteEnded(before: now().addingTimeInterval(-GuideListingApplier.clearBefore))
         let took = Self.seconds(since: started)
         return Outcome(claimedChannelIDs: claimed,
                        summary: "changes +\(result.inserted) ~\(result.updated) -\(result.deleted + cleared) in \(took) s")
@@ -359,7 +363,7 @@ nonisolated final class GuideRefresher {
     private func clearLongOver(_ applier: GuideListingApplier, file: URL, state: GuideSourceState, now: Date) -> Int {
         let behind = state.lastUpdate.map { now.timeIntervalSince($0) > GuideListingApplier.pruneAfter } ?? true
         guard behind, let earliest = GuideListingApplier.earliestStart(inFileAt: file) else { return 0 }
-        let dayAgo = now.addingTimeInterval(-GuideListingApplier.pruneAfter)
+        let dayAgo = now.addingTimeInterval(-GuideListingApplier.clearBefore)
         let removed = applier.deleteEnded(before: min(earliest, dayAgo))
         if removed > 0 { states.forgetFiles() }
         return removed

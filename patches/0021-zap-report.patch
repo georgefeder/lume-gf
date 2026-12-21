@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Options.swift b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-index ef08abb..47db64d 100644
+index ec79556..71950ec 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Options.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-@@ -211,6 +211,9 @@ enum KSPlayerOptionsFactory {
+@@ -224,6 +224,9 @@ enum KSPlayerOptionsFactory {
          // so setting it here takes effect for this playback.
          KSOptions.useSystemHTTPProxy = settings.systemProxy
          KSOptions.firstPlayerType = settings.primaryEngine == .ffmpeg ? KSMEPlayer.self : KSAVPlayer.self

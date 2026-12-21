@@ -105,11 +105,13 @@ struct GFPlayerSettingsItems: View {
         }
     }
 
-    /// Settings › Live TV: how the player changes channels and offers other qualities.
+    /// Settings › Live TV: how the player changes channels, offers other qualities and pauses (Lume 3.6).
     struct GFLiveTVWatchingTVRows: View {
         @AppStorage(PlayerSettings.liveSurfModeKey) private var surfMode = LiveSurfMode.default.rawValue
         @AppStorage(PlayerSettings.Playback.liveQualitySwitchKey)
         private var qualitySwitch = PlayerSettings.Playback.liveQualitySwitchDefault
+        @AppStorage(PlayerSettings.Timeshift.windowMinutesKey)
+        private var pauseMinutes = PlayerSettings.Timeshift.windowMinutesDefault
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
@@ -122,7 +124,18 @@ struct GFPlayerSettingsItems: View {
                 footer("Up and down move to the next and previous channel, like a TV remote. List Order moves the way the channel list reads on screen instead — up goes to the row above.")
                 TVOptionToggleRow(title: "Show Quality Switch", isOn: $qualitySwitch)
                 footer("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                TVOptionCycleRow(title: "Pause Live TV", valueLabel: PlayerSettings.Timeshift.displayName(forMinutes: pause)) {
+                    let options = PlayerSettings.Timeshift.windowMinutesOptions
+                    pauseMinutes = options[((options.firstIndex(of: pause) ?? 0) + 1) % options.count]
+                }
+                footer(GFPauseLiveTV.footer)
             }
+        }
+
+        /// The stored window, or Lume's default when it is not one it offers.
+        private var pause: Int {
+            PlayerSettings.Timeshift.windowMinutesOptions.contains(pauseMinutes)
+                ? pauseMinutes : PlayerSettings.Timeshift.windowMinutesDefault
         }
 
         private func footer(_ text: LocalizedStringKey) -> some View {
@@ -179,20 +192,53 @@ struct GFPlayerSettingsItems: View {
         }
     }
 
-    /// Settings › Live TV: what the player offers on a live channel.
+    /// Settings › Live TV: what the player offers on a live channel, and how far it pauses it (Lume 3.6).
     struct GFLiveTVWatchingSection: View {
         @AppStorage(PlayerSettings.Playback.liveQualitySwitchKey)
         private var qualitySwitch = PlayerSettings.Playback.liveQualitySwitchDefault
+        @AppStorage(PlayerSettings.Timeshift.windowMinutesKey)
+        private var pauseMinutes = PlayerSettings.Timeshift.windowMinutesDefault
 
         var body: some View {
             Section {
                 Toggle("Show Quality Switch", isOn: $qualitySwitch)
+                #if !os(visionOS)
+                    Picker("Pause Live TV", selection: pause) {
+                        ForEach(PlayerSettings.Timeshift.windowMinutesOptions, id: \.self) { minutes in
+                            Text(verbatim: PlayerSettings.Timeshift.displayName(forMinutes: minutes)).tag(minutes)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                #endif
             } header: {
                 Text("While Watching")
             } footer: {
-                Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                    #if !os(visionOS)
+                        Text(GFPauseLiveTV.footer)
+                    #endif
+                }
             }
+        }
+
+        /// The stored window, or Lume's default when it is not one it offers.
+        private var pause: Binding<Int> {
+            Binding(
+                get: {
+                    PlayerSettings.Timeshift.windowMinutesOptions.contains(pauseMinutes)
+                        ? pauseMinutes : PlayerSettings.Timeshift.windowMinutesDefault
+                },
+                set: { pauseMinutes = $0 }
+            )
         }
     }
 
 #endif
+
+/// Lume 3.6's Pause Live TV, as Lume GF words it: Lume pauses only in AetherEngine, which Lume GF tries last
+/// (KSPlayer first, patches/0042-engine-order.patch).
+enum GFPauseLiveTV {
+    static let footer: LocalizedStringKey = "Pause a live channel and rewind it up to this far. Works only when the channel plays with AetherEngine, which Lume GF tries last: move it first in the player engine order to use this."
+}
+

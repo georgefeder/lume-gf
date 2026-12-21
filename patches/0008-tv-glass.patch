@@ -44,10 +44,10 @@ index 92cb0c8..5e97af3 100644
      }
  }
 diff --git a/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift b/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
-index e846c58..3ad23ec 100644
+index 7ddd1b9..31cb6f4 100644
 --- a/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
-@@ -58,12 +58,25 @@ struct EPGChannelCell: View {
+@@ -72,12 +72,25 @@ struct EPGChannelCell: View {
          }
          .padding(.horizontal, metrics.channelCellPadding)
          .frame(width: metrics.channelColumnWidth, height: metrics.rowHeight, alignment: .leading)
@@ -74,7 +74,7 @@ index e846c58..3ad23ec 100644
      private var fill: Color {
          switch highlight {
          case .hub: EPGColors.cardFill
-@@ -157,6 +170,12 @@ struct EPGRulerStrip: View {
+@@ -171,6 +184,12 @@ struct EPGRulerStrip: View {
              .frame(maxWidth: .infinity, alignment: .leading)
              .frame(height: metrics.headerHeight)
              .clipped()
@@ -88,10 +88,10 @@ index e846c58..3ad23ec 100644
  }
  
 diff --git a/Lume/Views/LiveTV/EPG/EPGComponents.swift b/Lume/Views/LiveTV/EPG/EPGComponents.swift
-index 48f4958..4224f16 100644
+index 4467f1a..97a74f9 100644
 --- a/Lume/Views/LiveTV/EPG/EPGComponents.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGComponents.swift
-@@ -304,15 +304,28 @@ struct EPGProgramBlock: View {
+@@ -350,15 +350,28 @@ struct EPGProgramBlock: View {
          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
          // Keeps the text of a partially scrolled block readable; see
          // `EPGStickyText` for why this is a `visualEffect`.
@@ -129,7 +129,7 @@ index 48f4958..4224f16 100644
  
      private var title: Text {
 diff --git a/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift b/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift
-index 25c42ec..706f8c4 100644
+index c241b76..a15d54e 100644
 --- a/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGFrozenPanes.swift
 @@ -103,10 +103,13 @@ struct EPGColumnCells: View, Equatable {
@@ -151,7 +151,7 @@ index 25c42ec..706f8c4 100644
          }
          .frame(
 diff --git a/Lume/Views/LiveTV/EPG/EPGGridScroller.swift b/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
-index ff6ab66..714c2f5 100644
+index e12c29a..e38ce76 100644
 --- a/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
 @@ -104,6 +104,10 @@ struct EPGGridScroller: View {

@@ -24,18 +24,18 @@ index 0d0ed24..dfc71ca 100644
  </dict>
  </plist>
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index 272452a..cc6432c 100644
+index 0d95845..97c6171 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -33,6 +33,7 @@ struct LumeApp: App {
-     #endif
- 
-     init() {
+@@ -39,6 +39,7 @@ struct LumeApp: App {
+         if !Self.isTestOrPreviewHost {
+             SettingsFootprint.reclaimAtLaunch()
+         }
 +        GuideScheduler.registerBackgroundTasks()
-         // First, so the launch marker precedes anything the setup below logs.
+         // First to log, so the launch marker precedes anything the setup below logs.
          DiagnosticSession.start()
-         if CommandLine.arguments.contains("-ui-testing") {
-@@ -46,6 +47,9 @@ struct LumeApp: App {
+         SettingsFootprint.logLaunchState()
+@@ -53,6 +54,9 @@ struct LumeApp: App {
              // can resume a Cast session, which may end before that task runs.
              CastService.shared.progressCommitter = CastProgressCommitter(container: catalog)
          #endif
@@ -45,7 +45,7 @@ index 272452a..cc6432c 100644
          let coordinator = CloudSyncCoordinator(
              catalogContainer: catalog,
              cloudContainer: cloud,
-@@ -477,6 +481,8 @@ struct LumeApp: App {
+@@ -483,6 +487,8 @@ struct LumeApp: App {
                      // nothing is pending (see `EPGRefreshGate`).
                      EPGSyncService.shared.configure(container: catalogContainer)
                      EPGSyncService.shared.syncIfDue()
@@ -54,7 +54,7 @@ index 272452a..cc6432c 100644
  
                      // Seed the widget / Top Shelf snapshot once services are up
                      // (after profile bootstrap, so the catalog is profile-scoped).
-@@ -505,6 +511,7 @@ struct LumeApp: App {
+@@ -511,6 +517,7 @@ struct LumeApp: App {
                      Task { await backendChoiceWatcher.refresh() }
                  }
                  .onChange(of: scenePhase) { _, phase in
@@ -99,16 +99,17 @@ index 2a4c0c0..f4a9e4d 100644
          currentText = ""
          if elementName == "programme" {
 diff --git a/Lume/Services/Sync/EPGSyncManager.swift b/Lume/Services/Sync/EPGSyncManager.swift
-index 732c379..556fc78 100644
+index 25ddf16..84b8d60 100644
 --- a/Lume/Services/Sync/EPGSyncManager.swift
 +++ b/Lume/Services/Sync/EPGSyncManager.swift
-@@ -63,62 +63,49 @@ actor EPGSyncManager {
-     ///   `[Playlist].isLocked`). Their linked sources are skipped — the guide
-     ///   is fetched from the provider with that playlist's credentials.
+@@ -65,63 +65,51 @@ actor EPGSyncManager {
+     /// - Parameter userAgents: each playlist's custom User-Agent, by playlist
+     ///   id; a source linked to one downloads with it.
      @discardableResult
--    func syncAllSources(lockedPlaylistIDs: Set<UUID> = []) async -> Bool {
-+    func syncAllSources(force: Bool = false, lockedPlaylistIDs: Set<UUID> = []) async -> Bool {
-         let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs)
+-    func syncAllSources(lockedPlaylistIDs: Set<UUID> = [], userAgents: [UUID: String] = [:]) async -> Bool {
++    func syncAllSources(force: Bool = false, lockedPlaylistIDs: Set<UUID> = [],
++                        userAgents: [UUID: String] = [:]) async -> Bool {
+         let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
          guard !sources.isEmpty else {
              Logger.database.info("No enabled EPG sources, skipping EPG sync")
              return false
@@ -155,8 +156,8 @@ index 732c379..556fc78 100644
 +            guard !Task.isCancelled else { return anySucceeded }
 +            let result: SourceResult
 +            if source.portal == nil {
-+                result = await sync(sourceID: source.id, url: source.url, knownChannelIDs: unclaimedChannelIDs,
-+                                    refresher: refresher, force: force)
++                result = await sync(sourceID: source.id, url: source.url, userAgent: source.userAgent,
++                                    knownChannelIDs: unclaimedChannelIDs, refresher: refresher, force: force)
 +            } else {
 +                guard let download = await download(source) else {
 +                    refresher.recordPortalFailed(sourceID: source.id) // Lume GF: so it doesn't stay due
@@ -167,7 +168,8 @@ index 732c379..556fc78 100644
 +                    return anySucceeded
 +                }
 +                result = ingest(download, knownChannelIDs: unclaimedChannelIDs)
-+                deleteListings(notIn: result.listingIDs, on: result.claimedChannelIDs)
++                deleteListings(notIn: result.listingIDs, on: result.claimedChannelIDs,
++                               historyHours: LiveTVGuideSettings.historyHours())
 +                refresher.recordSkipped(sourceID: source.id) // Lume GF: counts as a check
              }
 -            let result = ingest(download, knownChannelIDs: unclaimedChannelIDs)
@@ -184,17 +186,18 @@ index 732c379..556fc78 100644
 -        let allSourcesRead = downloads.count == sources.count
 -        deleteListings(
 -            notIn: seenListingIDs,
--            on: allSourcesRead ? nil : knownChannelIDs.subtracting(unclaimedChannelIDs)
+-            on: allSourcesRead ? nil : knownChannelIDs.subtracting(unclaimedChannelIDs),
+-            historyHours: LiveTVGuideSettings.historyHours()
 -        )
          return anySucceeded
      }
  
-@@ -138,6 +125,45 @@ actor EPGSyncManager {
+@@ -141,6 +129,45 @@ actor EPGSyncManager {
          let payload: EPGPayload
      }
  
-+    private func sync(sourceID: UUID, url: String, knownChannelIDs: Set<String>, refresher: GuideRefresher,
-+                      force: Bool) async -> SourceResult {
++    private func sync(sourceID: UUID, url: String, userAgent: String?, knownChannelIDs: Set<String>,
++                      refresher: GuideRefresher, force: Bool) async -> SourceResult {
 +        let interval = Perf.begin(.epgSourceSync)
 +        defer { Perf.end(interval) }
 +
@@ -212,7 +215,7 @@ index 732c379..556fc78 100644
 +            return SourceResult(didSync: true, claimedChannelIDs: [])
 +        }
 +        do {
-+            let outcome = try await refresher.refresh(sourceID: sourceID, url: url,
++            let outcome = try await refresher.refresh(sourceID: sourceID, url: url, userAgent: userAgent,
 +                                                      knownChannelIDs: knownChannelIDs, force: force)
 +            Logger.database.info("EPG source \(sourceID) \(outcome.summary, privacy: .public)")
 +            markSynced(sourceID)
@@ -236,7 +239,7 @@ index 732c379..556fc78 100644
          for download in downloads {
              if case let .file(fileURL, isRemote: true) = download.payload {
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index a0af15e..e1cf90f 100644
+index ce91a5e..f259eea 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
 @@ -99,7 +99,7 @@ final class EPGSyncService {
@@ -295,7 +298,7 @@ index a0af15e..e1cf90f 100644
          // columns on their next launch.
          if EPGSyncSchedule.schemaVersion < SyncFrequency.epgCurrentSchemaVersion { return true }
 -        let raw = UserDefaults.standard.string(forKey: SyncFrequency.epgStorageKey) ?? ""
--        let frequency = SyncFrequency.resolveEPG(raw)
+-        let frequency = EPGSyncFrequency.resolve(raw)
 -        return frequency.isDue(lastSyncDate: EPGSyncSchedule.lastSyncDate)
 +        // Lume GF: follows the guide server's hourly build, or Lume's interval when that switch is off.
 +        return GuideScheduler.shared.isDue()
@@ -311,16 +314,17 @@ index a0af15e..e1cf90f 100644
          guard let container, task == nil else { return }
          isSyncing = true
          isBackgroundRefresh = background
-@@ -207,7 +223,7 @@ final class EPGSyncService {
+@@ -211,7 +227,8 @@ final class EPGSyncService {
          // lockstep with a frozen main thread right after a playlist sync.
          task = Task(priority: .utility) {
              let succeeded = await BackgroundActivity.perform("Guide refresh") {
--                await manager.syncAllSources(lockedPlaylistIDs: lockedPlaylistIDs)
-+                await manager.syncAllSources(force: force, lockedPlaylistIDs: lockedPlaylistIDs)
+-                await manager.syncAllSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
++                await manager.syncAllSources(force: force, lockedPlaylistIDs: lockedPlaylistIDs,
++                                             userAgents: userAgents)
              }
              if succeeded {
                  EPGSyncSchedule.lastSyncDate = Date()
-@@ -216,6 +232,7 @@ final class EPGSyncService {
+@@ -220,6 +237,7 @@ final class EPGSyncService {
              isSyncing = false
              task = nil
              Logger.database.info("EPG refresh finished (success: \(succeeded))")
@@ -329,26 +333,26 @@ index a0af15e..e1cf90f 100644
              // sync already finished and found this task still set.
              runOwedRefresh()
 diff --git a/Lume/Views/Settings/EPGSettingsView.swift b/Lume/Views/Settings/EPGSettingsView.swift
-index ac4b914..b7ca9f0 100644
+index 430443b..ffdfbd7 100644
 --- a/Lume/Views/Settings/EPGSettingsView.swift
 +++ b/Lume/Views/Settings/EPGSettingsView.swift
-@@ -16,6 +16,8 @@ struct EPGSettingsView: View {
-     @Query(sort: \EPGSource.addedAt) private var sources: [EPGSource]
+@@ -17,6 +17,8 @@ struct EPGSettingsView: View {
      @State private var epgSync = EPGSyncService.shared
-     @AppStorage(SyncFrequency.epgStorageKey) private var freqRaw = SyncFrequency.epgDefaultValue.rawValue
+     @AppStorage(SyncFrequency.epgStorageKey) private var freqRaw = EPGSyncFrequency.defaultValue.rawValue
+     @AppStorage(LiveTVGuideSettings.historyHoursKey) private var historyHoursRaw = LiveTVGuideSettings.historyHoursDefault
 +    /// Lume GF: follow the guide server's hourly build (GuideScheduler); off = the interval below.
 +    @AppStorage(GuideSettings.followServerKey) private var followServer = true
  
      @State private var showingAdd = false
      #if os(tvOS)
-@@ -132,12 +134,15 @@ struct EPGSettingsView: View {
+@@ -141,12 +143,15 @@ struct EPGSettingsView: View {
  
          var refreshSection: some View {
              Section {
 +                GuideFollowServerToggle(isOn: $followServer)
 +
                  Picker("Refresh", selection: frequency) {
-                     ForEach(SyncFrequency.allCases) { frequency in
+                     ForEach(EPGSyncFrequency.allCases) { frequency in
                          Text(frequency.label).tag(frequency)
                      }
                  }
@@ -357,7 +361,7 @@ index ac4b914..b7ca9f0 100644
  
                  Button {
                      epgSync.syncNow()
-@@ -155,7 +160,10 @@ struct EPGSettingsView: View {
+@@ -164,7 +169,10 @@ struct EPGSettingsView: View {
              } header: {
                  Text("Automatic Refresh")
              } footer: {
@@ -368,14 +372,14 @@ index ac4b914..b7ca9f0 100644
 +                }
              }
          }
-     }
-@@ -378,14 +386,17 @@ struct EPGSettingsView: View {
+ 
+@@ -401,14 +409,17 @@ struct EPGSettingsView: View {
                  TVSettingsSectionLabel("Automatic Refresh")
  
                  VStack(spacing: 2) {
 +                    GuideFollowServerTVRow(isOn: $followServer)
 +
-                     ForEach(SyncFrequency.allCases) { option in
+                     ForEach(EPGSyncFrequency.allCases) { option in
                          Button {
                              frequency.wrappedValue = option
 +                            followServer = false
@@ -388,7 +392,7 @@ index ac4b914..b7ca9f0 100644
                                      Image(systemName: "checkmark")
                                          .font(.system(size: 24, weight: .semibold))
                                  }
-@@ -414,6 +425,11 @@ struct EPGSettingsView: View {
+@@ -437,6 +448,11 @@ struct EPGSettingsView: View {
                      .foregroundStyle(.secondary)
                      .padding(.horizontal, TVSettingsMetrics.rowHPadding)
                      .padding(.top, 6)
@@ -399,4 +403,4 @@ index ac4b914..b7ca9f0 100644
 +                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
              }
          }
-     }
+ 

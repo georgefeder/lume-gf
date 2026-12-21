@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/AVPlayerControlsOverlay.swift b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-index d9b20b3..ae014d2 100644
+index c579c85..363f125 100644
 --- a/Lume/Views/Player/AVPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-@@ -272,6 +272,7 @@ import SwiftUI
+@@ -285,6 +285,7 @@ import SwiftUI
                  PlayerQualityButton(onResetHideTimer: onResetHideTimer)
                  PlayerRecordButton(media: media, onResetHideTimer: onResetHideTimer)
                  PlayerVolumeControl(onResetHideTimer: onResetHideTimer)
@@ -11,10 +11,10 @@ index d9b20b3..ae014d2 100644
              .padding(.horizontal, 4)
              .glassEffectCompat(.regularInteractive, in: Capsule())
 diff --git a/Lume/Views/Player/EngineControlsOverlay.swift b/Lume/Views/Player/EngineControlsOverlay.swift
-index 5b1406e..ac225d0 100644
+index 7f83c12..ba45974 100644
 --- a/Lume/Views/Player/EngineControlsOverlay.swift
 +++ b/Lume/Views/Player/EngineControlsOverlay.swift
-@@ -318,6 +318,7 @@ import SwiftUI
+@@ -371,6 +371,7 @@ import SwiftUI
                  PlayerQualityButton(onResetHideTimer: onResetHideTimer)
                  PlayerRecordButton(media: media, onResetHideTimer: onResetHideTimer)
                  PlayerVolumeControl(onResetHideTimer: onResetHideTimer)
@@ -23,10 +23,10 @@ index 5b1406e..ac225d0 100644
              .padding(.horizontal, 4)
              .glassEffectCompat(.regularInteractive, in: Capsule())
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index 2e6f619..4e8948e 100644
+index 66bd015..d0fca72 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-@@ -299,6 +299,7 @@ import SwiftUI
+@@ -312,6 +312,7 @@ import SwiftUI
                  PlayerQualityButton(onResetHideTimer: onResetHideTimer)
                  PlayerRecordButton(media: media, onResetHideTimer: onResetHideTimer)
                  PlayerVolumeControl(onResetHideTimer: onResetHideTimer)
@@ -35,10 +35,10 @@ index 2e6f619..4e8948e 100644
              .padding(.horizontal, 4)
              .glassEffectCompat(.regularInteractive, in: Capsule())
 diff --git a/Lume/Views/Player/TVPlayerControlsOverlay.swift b/Lume/Views/Player/TVPlayerControlsOverlay.swift
-index 5762570..db1de3d 100644
+index ec04481..d439b6b 100644
 --- a/Lume/Views/Player/TVPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/TVPlayerControlsOverlay.swift
-@@ -147,7 +147,7 @@
+@@ -159,7 +159,7 @@
                  // Moving between controls counts as activity — keep them up.
                  onResetHideTimer()
                  // A menu takes focus along; hold the chrome until it comes back.
@@ -47,7 +47,7 @@ index 5762570..db1de3d 100644
              }
          }
  
-@@ -380,12 +380,26 @@
+@@ -403,12 +403,26 @@
                      favoriteButton
                  }
                  recordButton
@@ -75,10 +75,10 @@ index 5762570..db1de3d 100644
          private var audioTrackMenu: some View {
              let tracks = coordinator.audioTrackOptions
 diff --git a/Lume/Views/Player/TVPlayerPanels.swift b/Lume/Views/Player/TVPlayerPanels.swift
-index bccfa42..53ac0dc 100644
+index 9e902a3..2d00a3c 100644
 --- a/Lume/Views/Player/TVPlayerPanels.swift
 +++ b/Lume/Views/Player/TVPlayerPanels.swift
-@@ -33,6 +33,7 @@
+@@ -34,6 +34,7 @@
          case hue
          case favorite
          case record
@@ -87,10 +87,10 @@ index bccfa42..53ac0dc 100644
          case episode(String)
          case channel(String)
 diff --git a/Lume/Views/Player/VLCPlayerControlsOverlay.swift b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-index 7f335f7..1f3c762 100644
+index 6b2c08d..ecae282 100644
 --- a/Lume/Views/Player/VLCPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-@@ -279,6 +279,7 @@ import VLCKit
+@@ -292,6 +292,7 @@ import VLCKit
                  PlayerQualityButton(onResetHideTimer: onResetHideTimer)
                  PlayerRecordButton(media: media, onResetHideTimer: onResetHideTimer)
                  PlayerVolumeControl(onResetHideTimer: onResetHideTimer)
@@ -99,22 +99,22 @@ index 7f335f7..1f3c762 100644
              .padding(.horizontal, 4)
              .glassEffectCompat(.regularInteractive, in: Capsule())
 diff --git a/Lume/Views/Settings/EPGSettingsView.swift b/Lume/Views/Settings/EPGSettingsView.swift
-index c017d62..b7ca9f0 100644
+index 8d1be39..ffdfbd7 100644
 --- a/Lume/Views/Settings/EPGSettingsView.swift
 +++ b/Lume/Views/Settings/EPGSettingsView.swift
-@@ -69,8 +69,6 @@ struct EPGSettingsView: View {
-             Form {
+@@ -78,8 +78,6 @@ struct EPGSettingsView: View {
                  sourcesSection
                  refreshSection
+                 historySection
 -                // Lume GF: Clean Channel Names (docs/superpowers/specs/2026-09-29-lume-gf-3-look-design.md)
 -                GFChannelNamesSection()
              }
              #if os(macOS)
              .formStyle(.grouped)
-@@ -278,8 +276,6 @@ struct EPGSettingsView: View {
-                 tvSourcesSection
+@@ -301,8 +299,6 @@ struct EPGSettingsView: View {
                  tvAddSection
                  tvRefreshSection
+                 tvHistorySection
 -                // Lume GF: Clean Channel Names
 -                GFChannelNamesTVSection()
              }
@@ -136,10 +136,10 @@ index 1140566..d348bd4 100644
                      // macOS always shows both buttons; its toolbar has room.
                      Section {
 diff --git a/Lume/Views/Settings/PlayerEngineSettingsViews.swift b/Lume/Views/Settings/PlayerEngineSettingsViews.swift
-index b474137..49d0d51 100644
+index 1dd5667..e6328a9 100644
 --- a/Lume/Views/Settings/PlayerEngineSettingsViews.swift
 +++ b/Lume/Views/Settings/PlayerEngineSettingsViews.swift
-@@ -338,8 +338,6 @@ import SwiftUI
+@@ -333,8 +333,6 @@ import SwiftUI
          @AppStorage(PlayerSettings.KSPlayer.liveBufferKey) private var liveBuffer = PlayerSettings.KSPlayer.liveBufferDefault
          @AppStorage(PlayerSettings.KSPlayer.vodBufferKey) private var vodBuffer = PlayerSettings.KSPlayer.vodBufferDefault
          @AppStorage(PlayerSettings.KSPlayer.maxBufferKey) private var maxBuffer = PlayerSettings.KSPlayer.maxBufferDefault
@@ -148,7 +148,7 @@ index b474137..49d0d51 100644
  
          @State private var showResetConfirmation = false
  
-@@ -356,7 +354,6 @@ import SwiftUI
+@@ -351,7 +349,6 @@ import SwiftUI
                      TVOptionToggleRow(title: "Codec Low Delay", isOn: $codecLowDelay)
                      TVOptionToggleRow(title: "Auto Deinterlace", isOn: $autoDeinterlace)
                      TVOptionToggleRow(title: "Auto Rotate", isOn: $autoRotate)
@@ -157,19 +157,19 @@ index b474137..49d0d51 100644
  
                  VStack(alignment: .leading, spacing: 8) {
 diff --git a/Lume/Views/Settings/PlayerSettingsView.swift b/Lume/Views/Settings/PlayerSettingsView.swift
-index 0338afe..ed5dcaa 100644
+index f73e1cc..dba6e5f 100644
 --- a/Lume/Views/Settings/PlayerSettingsView.swift
 +++ b/Lume/Views/Settings/PlayerSettingsView.swift
-@@ -21,8 +21,6 @@
-         private var chooseSourceBeforePlaying = PlayerSettings.Playback.chooseSourceBeforePlayingDefault
-         @AppStorage(PlayerSettings.Playback.rotateToLandscapeKey)
+@@ -23,8 +23,6 @@
          private var rotateToLandscape = PlayerSettings.Playback.rotateToLandscapeDefault
+         @AppStorage(PlayerSettings.Playback.portraitCompanionKey)
+         private var portraitCompanion = PlayerSettings.Playback.portraitCompanionDefault
 -        @AppStorage(PlayerSettings.Playback.liveQualitySwitchKey)
 -        private var liveQualitySwitch = PlayerSettings.Playback.liveQualitySwitchDefault
          @AppStorage(PlayerSettings.Playback.skipIntervalKey)
          private var skipIntervalRaw = PlayerSkipInterval.platformDefault
          @AppStorage(PlayerSettings.StreamInfo.enabledKey)
-@@ -75,6 +73,8 @@
+@@ -119,6 +117,8 @@
  
          var body: some View {
              List {
@@ -178,18 +178,31 @@ index 0338afe..ed5dcaa 100644
                  Section {
                      if showsRotateToLandscape {
                          Toggle("Rotate to Landscape", isOn: $rotateToLandscape)
-@@ -133,13 +133,7 @@
+@@ -190,26 +190,7 @@
  
                  PlayerSubtitlesSection()
  
 -                Section {
 -                    Toggle("Show Quality Switch", isOn: $liveQualitySwitch)
+-                    #if !os(visionOS)
+-                        Picker("Pause Live TV", selection: timeshiftWindowSelection) {
+-                            ForEach(PlayerSettings.Timeshift.windowMinutesOptions, id: \.self) { minutes in
+-                                Text(verbatim: PlayerSettings.Timeshift.displayName(forMinutes: minutes)).tag(minutes)
+-                            }
+-                        }
+-                        .pickerStyle(.menu)
+-                    #endif
 -                } header: {
 -                    Text("Live TV")
 -                } footer: {
--                    Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+-                    VStack(alignment: .leading, spacing: 6) {
+-                        Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+-                        #if !os(visionOS)
+-                            Text("Pause a live channel and rewind it up to this far. Works when the channel plays with AetherEngine, the default player engine.")
+-                        #endif
+-                    }
 -                }
-+                // Lume GF: Show Quality Switch is in Settings › Live TV (GFLiveTVWatchingSection)
++                // Lume GF: Show Quality Switch and Pause Live TV are in Settings › Live TV (GFLiveTVWatchingSection)
  
                  // Free for everyone — deliberately not premium-gated like the
                  // Playback toggles above.
@@ -250,7 +263,7 @@ index 7f62b57..898fcb7 100644
          case .system: "System"
          }
 diff --git a/Lume/Views/Settings/SettingsView+TVPlayer.swift b/Lume/Views/Settings/SettingsView+TVPlayer.swift
-index cac3985..8a11666 100644
+index 93a3dd5..975eb12 100644
 --- a/Lume/Views/Settings/SettingsView+TVPlayer.swift
 +++ b/Lume/Views/Settings/SettingsView+TVPlayer.swift
 @@ -56,6 +56,14 @@ import SwiftUI
@@ -268,7 +281,7 @@ index cac3985..8a11666 100644
                  VStack(alignment: .leading, spacing: 8) {
                      TVSettingsSectionLabel("Playback")
                      tvPremiumToggleRow("Autoplay Next Episode", isOn: $autoPlayNext, feature: .playbackControls)
-@@ -92,30 +100,7 @@ import SwiftUI
+@@ -93,32 +101,8 @@ import SwiftUI
                          .padding(.top, 6)
                  }
  
@@ -295,21 +308,24 @@ index cac3985..8a11666 100644
 -                        .padding(.top, 6)
 -
 -                    TVLiveQualitySwitchRow()
+-
+-                    TVPauseLiveTVRow()
 -                }
-+                // Lume GF: Channel Surfing and Show Quality Switch are in Settings › Live TV (GFLiveTVWatchingTVRows)
++                // Lume GF: Channel Surfing, Show Quality Switch and Pause Live TV are in Settings › Live TV
++                // (GFLiveTVWatchingTVRows)
  
                  // Its own section rather than a row under Live TV: it governs
                  // every direction the player reads, VOD scrubbing included,
 diff --git a/Lume/Views/Settings/SettingsView.swift b/Lume/Views/Settings/SettingsView.swift
-index e765ec2..07cac0b 100644
+index 5947ed4..7e3892e 100644
 --- a/Lume/Views/Settings/SettingsView.swift
 +++ b/Lume/Views/Settings/SettingsView.swift
 @@ -82,7 +82,15 @@ struct SettingsView: View {
          /// The category whose content is shown in the right pane. Changes only
          /// when a rail row is activated (Live TV's model): moving focus through
-         /// the rail just highlights.
--        @State private var selectedCategory: SettingsCategory = .profiles
-+        @State private var selectedCategory: SettingsCategory = Self.gfLastCategory
+         /// the rail just highlights. Not `private`: SettingsView+Library sets it.
+-        @State var selectedCategory: SettingsCategory = .profiles
++        @State var selectedCategory: SettingsCategory = Self.gfLastCategory
 +        /// Lume GF: the section last opened, where Settings opens again (GFSettingsPlace)
 +        @AppStorage(GFSettingsPlace.lastCategoryKey) private var gfLastCategoryRaw = SettingsCategory.player.rawValue
 +
@@ -321,7 +337,7 @@ index e765ec2..07cac0b 100644
          /// Bumped to hand focus to the rail's selected category — Menu from a
          /// pane's top level, or the tab-bar entry catcher.
          @State private var railFocusRequest = 0
-@@ -342,6 +350,7 @@ struct SettingsView: View {
+@@ -353,6 +361,7 @@ struct SettingsView: View {
          /// out of any sub-page — and moves focus into its pane.
          private func activate(_ category: SettingsCategory) {
              selectedCategory = category

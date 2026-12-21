@@ -79,7 +79,12 @@ enum GFSettingsCatalog {
         PlayerSettings.Aether.bitmapSubtitleTextKey, PlayerSettings.tvGuidePreviewSoundKey,
         // Lume 3.5: the tab bar's order and the Home tab switch (Settings › Library › Tabs), like the Home screen's
         // sections; Lume keeps them on the device, ours shares them between devices of a kind
-        TabLayoutSettings.orderKey, TabLayoutSettings.homeEnabledKey
+        TabLayoutSettings.orderKey, TabLayoutSettings.homeEnabledKey,
+        // Lume 3.6: how far back the guide reaches (Lume keeps it on the device; it decides how much guide each device
+        // stores), the guide or episodes under the player in portrait (iPhone), and how far a live channel pauses
+        // (a buffer on the device), each shared between devices of a kind
+        LiveTVGuideSettings.historyHoursKey, PlayerSettings.Playback.portraitCompanionKey,
+        PlayerSettings.Timeshift.windowMinutesKey
     ]
 
     /// Left to the device by our sync. The Live TV rail switches are synced by Lume itself since 2.5, account-wide

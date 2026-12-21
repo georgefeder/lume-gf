@@ -15,10 +15,11 @@ nonisolated struct GuideFetcher {
         self.session = session
     }
 
-    func fetch(urlString: String, etag: String?, lastModified: String?) async throws -> Result {
+    /// `userAgent`: a playlist's own (Lume 3.6, Settings › the playlist), sent as Lume's own guide download sends it.
+    func fetch(urlString: String, etag: String?, lastModified: String?, userAgent: String? = nil) async throws -> Result {
         guard let url = URL(string: urlString) else { throw M3UError.invalidURL }
         if url.isFileURL {
-            let file = try await M3UClient(urlSession: session).downloadEPG(from: urlString)
+            let file = try await M3UClient(urlSession: session).downloadEPG(from: urlString, userAgent: userAgent)
             return .file(file, etag: nil, lastModified: nil, serverBuild: nil, isTemporary: file != url)
         }
         var request = URLRequest(url: url)
@@ -26,6 +27,7 @@ nonisolated struct GuideFetcher {
         for (name, value) in GuideFetchPolicy.requestHeaders(etag: etag, lastModified: lastModified) {
             request.setValue(value, forHTTPHeaderField: name)
         }
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
         let tempURL: URL
         let response: URLResponse
         do {

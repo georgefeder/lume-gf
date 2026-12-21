@@ -35,6 +35,17 @@ nonisolated struct GuideListingApplier {
     /// next one (`GuideRefresher`), and how far back that clearing starts at the latest.
     static let pruneAfter: TimeInterval = 24 * 60 * 60
 
+    /// How far back aired programmes stay: Lume 3.6's Guide History (Settings › TV Guide, 12 hours to 3 days), so the
+    /// guide reaches as far back as it is set to.
+    static var keepAired: TimeInterval {
+        TimeInterval(LiveTVGuideSettings.historyHours()) * 3600
+    }
+
+    /// The clearing of long-over programmes reaches no further back than a day, or the Guide History when longer.
+    static var clearBefore: TimeInterval {
+        max(pruneAfter, keepAired)
+    }
+
     /// Deletes the programmes that ended before `cutoff`, oldest first a day (or a thirtieth of the span) at a time,
     /// each step saved so a stop keeps what is done, and returns how many went. An import only deletes once it has
     /// read its whole file, so a guide whose imports kept being cut off gained a day of programmes every day and lost
@@ -136,7 +147,7 @@ nonisolated struct GuideListingApplier {
         index.rows = [:]
         let run = Run(
             planner: GuideDiffPlanner(stored: rows, claimableChannels: claimableChannels, now: now,
-                                      allChannels: allChannels),
+                                      allChannels: allChannels, keepPast: Self.keepAired),
             context: ModelContext(container),
             saveEvery: saveEvery
         )
@@ -294,13 +305,13 @@ nonisolated struct GuideListingApplier {
 
     /// GuideDiffPlanner's deletion rules without the stored guide in memory, one channel at a time: a stored programme
     /// of a channel the file guides goes when the file no longer has it and it starts within the span the file covers
-    /// on that channel, or ended more than 12 hours ago; the long-over programmes of channels no playlist has any more
+    /// on that channel, or ended more than 12 hours ago (or the Guide History); the long-over programmes of channels no playlist has any more
     /// (`allChannels`) go too. Not completed when stopped (the next whole import sweeps again).
     func sweepGone(_ sweep: Sweep, now: Date, allChannels: Set<String>?,
                    shouldStop: () -> Bool = GFGuidePause.stopOrWait) -> (deleted: Int, completed: Bool) {
         let context = ModelContext(container)
         context.autosaveEnabled = false
-        let cutoff = now.addingTimeInterval(-GuideDiffPlanner.keepPast)
+        let cutoff = now.addingTimeInterval(-max(GuideDiffPlanner.keepPast, Self.keepAired))
         var deleted = 0
         var pending = 0
         func save() {

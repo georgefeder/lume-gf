@@ -1,8 +1,8 @@
 diff --git a/Lume.xcodeproj/project.pbxproj b/Lume.xcodeproj/project.pbxproj
-index 94df3e0..ffe0be1 100644
+index b8f27ec..49ac124 100644
 --- a/Lume.xcodeproj/project.pbxproj
 +++ b/Lume.xcodeproj/project.pbxproj
-@@ -688,8 +688,8 @@
+@@ -689,8 +689,8 @@
  				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lume needs access to your local network to find TVs, Cast devices and Philips Hue Bridges, and to reach media servers, WebDAV shares and recording servers running on it.";
  				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
  				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
@@ -13,7 +13,7 @@ index 94df3e0..ffe0be1 100644
  				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
  				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
  				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
-@@ -750,8 +750,8 @@
+@@ -751,8 +751,8 @@
  				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lume needs access to your local network to find TVs, Cast devices and Philips Hue Bridges, and to reach media servers, WebDAV shares and recording servers running on it.";
  				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
  				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
@@ -24,7 +24,7 @@ index 94df3e0..ffe0be1 100644
  				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
  				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
  				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
-@@ -1085,8 +1085,8 @@
+@@ -1086,8 +1086,8 @@
  				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lume needs access to your local network to find TVs, Cast devices and Philips Hue Bridges, and to reach media servers, WebDAV shares and recording servers running on it.";
  				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
  				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
@@ -35,7 +35,7 @@ index 94df3e0..ffe0be1 100644
  				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
  				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
  				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
-@@ -1574,8 +1574,8 @@
+@@ -1575,8 +1575,8 @@
  				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Lume needs access to your local network to find TVs, Cast devices and Philips Hue Bridges, and to reach media servers, WebDAV shares and recording servers running on it.";
  				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
  				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;

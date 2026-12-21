@@ -1,8 +1,8 @@
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index a7a87f6..3074ea3 100644
+index c49c5eb..71eb1a0 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -52,6 +52,8 @@ struct LumeApp: App {
+@@ -59,6 +59,8 @@ struct LumeApp: App {
          if let playlists = try? ModelContext(catalog).fetchCount(FetchDescriptor<Playlist>()) {
              GFStoreWipes.noteLaunch(playlistCount: playlists)
          }
@@ -12,10 +12,10 @@ index a7a87f6..3074ea3 100644
          EPGSyncService.shared.configure(container: catalog)
          GuideScheduler.shared.configure(container: catalog)
 diff --git a/Lume/Services/Sync/AutoSyncQueue.swift b/Lume/Services/Sync/AutoSyncQueue.swift
-index 3501fad..4558bf3 100644
+index fd2f788..21eeab1 100644
 --- a/Lume/Services/Sync/AutoSyncQueue.swift
 +++ b/Lume/Services/Sync/AutoSyncQueue.swift
-@@ -172,7 +172,7 @@ final class AutoSyncQueue {
+@@ -179,7 +179,7 @@ final class AutoSyncQueue {
              // (GFCatalogPlan)
              let plan = GFCatalogPlan.automatic(
                  isXtream: playlist.sourceType == .xtream, everSynced: playlist.lastSyncDate != nil,
@@ -24,7 +24,7 @@ index 3501fad..4558bf3 100644
              )
              if let cover = plan.cover {
                  pending.append(Entry(job: SyncJob(playlist, full: false, isManual: false, gfScope: cover,
-@@ -192,7 +192,7 @@ final class AutoSyncQueue {
+@@ -199,7 +199,7 @@ final class AutoSyncQueue {
              where !isQueued(playlist.id)
          {
              attempted.insert(playlist.id)
@@ -33,7 +33,7 @@ index 3501fad..4558bf3 100644
          }
          promoteNextIfIdle(container: context.container)
      }
-@@ -215,13 +215,21 @@ final class AutoSyncQueue {
+@@ -233,13 +233,21 @@ final class AutoSyncQueue {
      func sync(_ playlist: Playlist, full: Bool = false, context: ModelContext) {
          if !isQueued(playlist.id) {
              attempted.insert(playlist.id)
@@ -57,12 +57,12 @@ index 3501fad..4558bf3 100644
      func retryRecent(context: ModelContext) {
          guard recentFailure() != nil, let playlist = recentPlaylist else { return }
 diff --git a/Lume/Views/Home/HomeView.swift b/Lume/Views/Home/HomeView.swift
-index bd8b158..23ef17c 100644
+index 366e464..34f866c 100644
 --- a/Lume/Views/Home/HomeView.swift
 +++ b/Lume/Views/Home/HomeView.swift
-@@ -309,13 +309,17 @@ struct HomeView: View {
+@@ -307,13 +307,17 @@ struct HomeView: View {
              case .favorites:
-                 rail("Favorites", favorites)
+                 rail("Favorites", favorites, liveScope: .favorites)
              case .recentlyAddedMovies:
 -                MovieCollectionRow(kind: .recentlyAdded, scope: catalogScope, grouped: groupDuplicateTitles,
 -                                   animationNamespace: animationNamespace, title: "Recently Added Movies")
@@ -115,10 +115,10 @@ index ffee271..20fe5b4 100644
          guard let mainTab = MainTab(appTab: tab) else { return true }
          return currentTabs.contains(mainTab)
 diff --git a/Lume/Views/Settings/SettingsView+Library.swift b/Lume/Views/Settings/SettingsView+Library.swift
-index 740db45..48f38bc 100644
+index 888d271..2e1d8a1 100644
 --- a/Lume/Views/Settings/SettingsView+Library.swift
 +++ b/Lume/Views/Settings/SettingsView+Library.swift
-@@ -220,6 +220,8 @@ extension PlaylistTab {
+@@ -232,6 +232,8 @@ extension PlaylistTab {
                  orderRaw: tabOrderRaw, showsContent: scope.isCombined || activePlaylist != nil
              )
              return VStack(alignment: .leading, spacing: 36) {

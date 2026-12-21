@@ -1,16 +1,16 @@
 diff --git a/Lume/Services/Diagnostics/PlaybackQoE.swift b/Lume/Services/Diagnostics/PlaybackQoE.swift
-index 5d7d4d0..afe76a1 100644
+index 8ad6941..c9c575e 100644
 --- a/Lume/Services/Diagnostics/PlaybackQoE.swift
 +++ b/Lume/Services/Diagnostics/PlaybackQoE.swift
-@@ -157,6 +157,7 @@ final class PlaybackQoE {
-         startupBegan = Date()
+@@ -168,6 +168,7 @@ final class PlaybackQoE {
          firstFrameAt = nil
          stallBegan = nil
+         resetUserTransport()
 +        GFLiveLog.note("player: \(engine.rawValue) opens a \(isLive ? "channel" : "film or episode")") // Lume GF
          interval = Perf.begin(.playerStartup)
          mutate(engine) { $0.sessions += 1 }
      }
-@@ -180,6 +181,7 @@ final class PlaybackQoE {
+@@ -195,6 +196,7 @@ final class PlaybackQoE {
          }
          let name = engine.rawValue
          let live = isLive
@@ -18,23 +18,26 @@ index 5d7d4d0..afe76a1 100644
          Logger.performance.log(
              "join time \(joinTime, format: .fixed(precision: 2), privacy: .public)s engine=\(name, privacy: .public) live=\(live, privacy: .public)"
          )
-@@ -191,6 +193,7 @@ final class PlaybackQoE {
-     func noteStallBegan() {
-         guard !isSuspended, firstFrameAt != nil, stallBegan == nil else { return }
-         stallBegan = Date()
+@@ -209,6 +211,7 @@ final class PlaybackQoE {
+               userPauseBegan == nil, !awaitsUserRefill
+         else { return }
+         stallBegan = now()
 +        GFLiveLog.note("player: stalled") // Lume GF
          Perf.event(.playerRebuffer)
      }
  
-@@ -199,6 +202,7 @@ final class PlaybackQoE {
-         guard !isSuspended, let stallBegan, let engine else { return }
-         let seconds = Date().timeIntervalSince(stallBegan)
-         self.stallBegan = nil
+@@ -216,7 +219,9 @@ final class PlaybackQoE {
+     /// any open stall's duration to the rebuffer total.
+     func noteStallEnded() {
+         awaitsUserRefill = false
+-        guard !isSuspended, stallBegan != nil else { return }
++        guard !isSuspended, let stallBegan else { return }
++        let seconds = now().timeIntervalSince(stallBegan)
 +        GFLiveLog.note("player: playing again after \(String(format: "%.1f", seconds)) s") // Lume GF
-         mutate(engine) {
-             $0.rebuffers += 1
-             $0.rebufferSeconds += seconds
-@@ -210,6 +214,7 @@ final class PlaybackQoE {
+         closeStall()
+         persist()
+     }
+@@ -256,6 +261,7 @@ final class PlaybackQoE {
      func noteStartupFailure() {
          guard !isSuspended, let engine else { return }
          Perf.event(.playerStartupFailure)
@@ -42,7 +45,7 @@ index 5d7d4d0..afe76a1 100644
          mutate(engine) { $0.startupFailures += 1 }
          persist()
      }
-@@ -221,6 +226,7 @@ final class PlaybackQoE {
+@@ -267,6 +273,7 @@ final class PlaybackQoE {
          summary.engineFallbacks += 1
          let previous = engine?.rawValue ?? "none"
          let replacement = next.rawValue
@@ -50,7 +53,7 @@ index 5d7d4d0..afe76a1 100644
          Logger.performance.log(
              "engine fallback \(previous, privacy: .public) -> \(replacement, privacy: .public)"
          )
-@@ -232,6 +238,7 @@ final class PlaybackQoE {
+@@ -278,6 +285,7 @@ final class PlaybackQoE {
      /// video start.
      func endSession() {
          guard !isSuspended else { return }
@@ -59,7 +62,7 @@ index 5d7d4d0..afe76a1 100644
      }
  
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index 22da3a1..e52d456 100644
+index fc6f0b6..f2fe4ce 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
 @@ -127,6 +127,7 @@ final class EPGSyncService {

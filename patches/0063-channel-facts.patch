@@ -1,7 +1,7 @@
-diff --git a/Lume/Services/Sports/SportsChannelResolver+Cache.swift b/Lume/Services/Sports/SportsChannelResolver+Cache.swift
+diff --git a/Lume/Services/Sports/Matching/SportsChannelResolver+Cache.swift b/Lume/Services/Sports/Matching/SportsChannelResolver+Cache.swift
 index d20b82f..57c40c7 100644
---- a/Lume/Services/Sports/SportsChannelResolver+Cache.swift
-+++ b/Lume/Services/Sports/SportsChannelResolver+Cache.swift
+--- a/Lume/Services/Sports/Matching/SportsChannelResolver+Cache.swift
++++ b/Lume/Services/Sports/Matching/SportsChannelResolver+Cache.swift
 @@ -45,6 +45,8 @@ nonisolated extension SportsChannelResolver {
          let playlistSyncs: [UUID: Date]
          let guideSyncs: [UUID: Date]
@@ -11,11 +11,11 @@ index d20b82f..57c40c7 100644
  
          /// Read from the store: a few playlist and guide-source rows, and one
          /// indexed count. Not the guide's row total: counting it walks every
-diff --git a/Lume/Services/Sports/SportsChannelResolver.swift b/Lume/Services/Sports/SportsChannelResolver.swift
-index 8b2b465..d6f0c1b 100644
---- a/Lume/Services/Sports/SportsChannelResolver.swift
-+++ b/Lume/Services/Sports/SportsChannelResolver.swift
-@@ -110,6 +110,8 @@ nonisolated enum SportsChannelResolver {
+diff --git a/Lume/Services/Sports/Matching/SportsChannelResolver.swift b/Lume/Services/Sports/Matching/SportsChannelResolver.swift
+index f7f4825..c71b8a9 100644
+--- a/Lume/Services/Sports/Matching/SportsChannelResolver.swift
++++ b/Lume/Services/Sports/Matching/SportsChannelResolver.swift
+@@ -112,6 +112,8 @@ nonisolated enum SportsChannelResolver {
          let key: String
          /// Lume GF: the channel's category's name ("🇬🇧 UK | Sports"), which often says its country.
          var categoryName: String? = nil
@@ -24,7 +24,7 @@ index 8b2b465..d6f0c1b 100644
      }
  
      /// The `EPGListing` fetch shape, exposed for the query-shape contract test.
-@@ -150,7 +152,7 @@ nonisolated enum SportsChannelResolver {
+@@ -152,7 +154,7 @@ nonisolated enum SportsChannelResolver {
                  !$0.isHidden && (!filters || $0.categoryId == nil || !excluded.contains($0.categoryId))
              }
          )
@@ -33,9 +33,9 @@ index 8b2b465..d6f0c1b 100644
          return descriptor
      }
  
-@@ -245,7 +247,8 @@ nonisolated enum SportsChannelResolver {
-                 playlistID: playlistID,
-                 nameHaystack: SportsMatcher.normalize(stream.name),
+@@ -249,7 +251,8 @@ nonisolated enum SportsChannelResolver {
+                 nameHaystack: haystack,
+                 namesDarts: SportsMatcher.mentionsDarts(haystack),
                  key: SportsChannelPicks.channelKey(epgChannelId: stream.epgChannelId, name: stream.name),
 -                categoryName: stream.categoryId.flatMap { categoryNames[$0] }
 +                categoryName: stream.categoryId.flatMap { categoryNames[$0] },

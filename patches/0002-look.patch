@@ -1,8 +1,8 @@
 diff --git a/Lume/LumeApp.swift b/Lume/LumeApp.swift
-index cc6432c..daed841 100644
+index 97c6171..1909dcf 100644
 --- a/Lume/LumeApp.swift
 +++ b/Lume/LumeApp.swift
-@@ -335,7 +335,8 @@ struct LumeApp: App {
+@@ -343,7 +343,8 @@ struct LumeApp: App {
  
      var body: some Scene {
          WindowGroup {
@@ -55,10 +55,10 @@ index 791654d..3508bbe 100644
          case .trendingMovies: "film"
          case .trendingSeries: "tv"
 diff --git a/Lume/Services/Player/NowPlayingService.swift b/Lume/Services/Player/NowPlayingService.swift
-index 8e308a7..aca86e8 100644
+index 8adb39b..5dbf180 100644
 --- a/Lume/Services/Player/NowPlayingService.swift
 +++ b/Lume/Services/Player/NowPlayingService.swift
-@@ -349,10 +349,10 @@ final class NowPlayingService {
+@@ -390,10 +390,10 @@ final class NowPlayingService {
          descriptor.fetchLimit = 1
          guard let stream = try? context.fetch(descriptor).first else { return nil }
          guard let channelId = stream.epgChannelId, !channelId.isEmpty else {
@@ -72,10 +72,10 @@ index 8e308a7..aca86e8 100644
  
      // MARK: - State sampler
 diff --git a/Lume/Services/Player/PlayableMedia.swift b/Lume/Services/Player/PlayableMedia.swift
-index cd2641d..3560802 100644
+index b1d195f..d203ee2 100644
 --- a/Lume/Services/Player/PlayableMedia.swift
 +++ b/Lume/Services/Player/PlayableMedia.swift
-@@ -277,7 +277,7 @@ nonisolated extension PlayableMedia {
+@@ -302,7 +302,7 @@ nonisolated extension PlayableMedia {
          return PlayableMedia(
              id: "live-\(stream.id)",
              url: url,
@@ -84,7 +84,7 @@ index cd2641d..3560802 100644
              subtitle: nil,
              posterURL: URL(string: stream.streamIcon ?? ""),
              kind: .live,
-@@ -420,7 +420,7 @@ nonisolated extension PlayableMedia {
+@@ -446,7 +446,7 @@ nonisolated extension PlayableMedia {
          return PlayableMedia(
              id: "catchup-\(stream.id)-\(Int(start.timeIntervalSince1970))",
              url: url,
@@ -305,7 +305,7 @@ index 8da010f..b2f6131 100644
                  }
                  .padding(.horizontal)
 diff --git a/Lume/Views/Home/HomeView.swift b/Lume/Views/Home/HomeView.swift
-index 7910e56..ec4ca09 100644
+index b060866..fee8e7d 100644
 --- a/Lume/Views/Home/HomeView.swift
 +++ b/Lume/Views/Home/HomeView.swift
 @@ -39,6 +39,9 @@ struct HomeView: View {
@@ -349,10 +349,10 @@ index 7910e56..ec4ca09 100644
              .homeHeroDestination(heroSelection, animationNamespace: animationNamespace)
              .environment(\.titleGroupStates, groupStates)
              .task(id: groupStateKey) {
-@@ -284,6 +304,14 @@ struct HomeView: View {
-                 rail("Recently Watched", recentlyWatched, onRemove: removeFromRecentlyWatched)
+@@ -282,6 +302,14 @@ struct HomeView: View {
+                 rail("Recently Watched", recentlyWatched, liveScope: .recentlyWatched, onRemove: removeFromRecentlyWatched)
              case .favorites:
-                 rail("Favorites", favorites)
+                 rail("Favorites", favorites, liveScope: .favorites)
 +            case .recentlyAddedMovies:
 +                MovieCollectionRow(kind: .recentlyAdded, scope: catalogScope, grouped: groupDuplicateTitles,
 +                                   animationNamespace: animationNamespace, title: "Recently Added Movies")
@@ -384,21 +384,21 @@ index 7910e56..ec4ca09 100644
              && trendingSeries.isEmpty
              && watchlists.values.allSatisfy(\.isEmpty)
 diff --git a/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift b/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
-index 4ff8093..e846c58 100644
+index 63efd32..7ddd1b9 100644
 --- a/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGComponents+Chrome.swift
-@@ -36,12 +36,21 @@ struct EPGChannelCell: View {
+@@ -50,12 +50,21 @@ struct EPGChannelCell: View {
          let shape = RoundedRectangle(cornerRadius: metrics.channelCornerRadius, style: .continuous)
          HStack(spacing: metrics.channelCellSpacing) {
              logo
--            Text(row.name)
+-            Text(name)
 +            // Lume GF: clean name with its badges under it (grey badges take the card's text colour on the hub card);
 +            // in the iPhone's narrow column a name too wide shrinks on even lines instead of ending in "…", and the
 +            // catch-up clock follows the badges (beside the name it took a third of its room: "BLOOMBE…")
-+            GFChannelName(raw: row.name, badgeSize: GFGuideGlass.isTV ? 17 : 10,
++            GFChannelName(raw: name, badgeSize: GFGuideGlass.isTV ? 17 : 10,
 +                          titleLineLimit: metrics.channelNameLineLimit,
 +                          neutralTint: isHub ? EPGColors.cardTextSecondary : nil,
-+                          badgeSymbol: GFGuideGlass.isTV || !row.catchupCapable ? nil
++                          badgeSymbol: GFGuideGlass.isTV || !catchupCapable ? nil
 +                              : GFBadgeSymbol(systemName: "clock.arrow.circlepath",
 +                                              color: isHub ? EPGColors.cardText : LiveTVPalette.accent,
 +                                              accessibilityLabel: Text("Catch-up available")),
@@ -407,13 +407,13 @@ index 4ff8093..e846c58 100644
                  .foregroundStyle(isHub ? EPGColors.cardText : .primary)
 -                .lineLimit(metrics.channelNameLineLimit)
                  .frame(maxWidth: .infinity, alignment: .leading)
--            if row.catchupCapable {
-+            if row.catchupCapable, GFGuideGlass.isTV { // Lume GF: on the iPhone the clock follows the badges
+-            if catchupCapable {
++            if catchupCapable, GFGuideGlass.isTV { // Lume GF: on the iPhone the clock follows the badges
                  CatchupBadge(days: nil)
                      .font(metrics.catchupGlyphFont)
                      .foregroundStyle(isHub ? EPGColors.cardText : LiveTVPalette.accent)
 diff --git a/Lume/Views/LiveTV/EPG/EPGGridScroller.swift b/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
-index 7cce92e..ff6ab66 100644
+index 5435fd0..e12c29a 100644
 --- a/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
 +++ b/Lume/Views/LiveTV/EPG/EPGGridScroller.swift
 @@ -131,6 +131,10 @@ struct EPGGridScroller: View {
@@ -497,10 +497,10 @@ index 40c2d03..df851af 100644
          @State private var recordingStore = RecordingServerStore.shared
          /// Settings › Live TV's switch for the rail entry; off by default.
 diff --git a/Lume/Views/Player/AVPlayerEngineView.swift b/Lume/Views/Player/AVPlayerEngineView.swift
-index 122a063..d610534 100644
+index 07ad50e..7e1da92 100644
 --- a/Lume/Views/Player/AVPlayerEngineView.swift
 +++ b/Lume/Views/Player/AVPlayerEngineView.swift
-@@ -163,7 +163,7 @@ struct AVPlayerEngineView: View {
+@@ -164,7 +164,7 @@ struct AVPlayerEngineView: View {
                  .transition(.opacity)
              }
          }
@@ -510,13 +510,13 @@ index 122a063..d610534 100644
          .onAppear {
              coordinator.onTime = { current in
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index c9cf3b4..b4a63a0 100644
+index 999db35..947c96e 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -262,7 +262,8 @@ struct FullScreenPlayerView: View {
-         .statusBarHidden(true)
-         #endif
-         .persistentSystemOverlays(.hidden)
+@@ -267,7 +267,8 @@ struct FullScreenPlayerView: View {
+                     .macWindowButtonsInset()
+             }
+         }
 -        .preferredColorScheme(.dark)
 +        // Lume GF: only the player's screen is dark (iPhone/iPad: no dark flash of the app before a channel opens)
 +        .gfPlayerScreenDark()
@@ -524,10 +524,10 @@ index c9cf3b4..b4a63a0 100644
          .macPlayerWindow(activeMedia: activeMedia, launchMedia: media) { switchMedia(to: $0) }
          .playerRecording(for: activeMedia)
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 1b3c449..2529aca 100644
+index 85b0d2b..7a994e1 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -313,7 +313,7 @@ struct KSPlayerEngineView: View {
+@@ -314,7 +314,7 @@ struct KSPlayerEngineView: View {
                  }
              }
              .subtitleSearch(isPresented: $isSearchingSubtitles, media: media, onPick: applyExternalSubtitle)
@@ -536,7 +536,7 @@ index 1b3c449..2529aca 100644
              .hueFrameSource(coordinator, isPictureInPicture: isPipActive)
              .onAppear {
                  engine.attach(coordinator: coordinator)
-@@ -501,7 +501,7 @@ struct KSPlayerEngineView: View {
+@@ -502,7 +502,7 @@ struct KSPlayerEngineView: View {
                  }
              }
              .subtitleSearch(isPresented: $isSearchingSubtitles, media: media, onPick: applyExternalSubtitle)
@@ -546,10 +546,10 @@ index 1b3c449..2529aca 100644
                  attachNowPlayingTransport()
                  scheduleHide()
 diff --git a/Lume/Views/Player/LumeEngineEngineView.swift b/Lume/Views/Player/LumeEngineEngineView.swift
-index a48e59a..e49f578 100644
+index ac7fe76..04f6f52 100644
 --- a/Lume/Views/Player/LumeEngineEngineView.swift
 +++ b/Lume/Views/Player/LumeEngineEngineView.swift
-@@ -188,7 +188,7 @@ struct LumeEngineEngineView: View {
+@@ -189,7 +189,7 @@ struct LumeEngineEngineView: View {
          .subtitleSearch(isPresented: $isSearchingSubtitles, media: media) { subtitle in
              coordinator.loadExternalSubtitle(subtitle)
          }
@@ -588,10 +588,10 @@ index 705e294..507ff64 100644
              .task {
                  // The tiles' QoE reports would be nonsense against a summary that
 diff --git a/Lume/Views/Player/TVChannelBrowserOverlay.swift b/Lume/Views/Player/TVChannelBrowserOverlay.swift
-index c9775cc..96b22a5 100644
+index 7ffdd19..112b2df 100644
 --- a/Lume/Views/Player/TVChannelBrowserOverlay.swift
 +++ b/Lume/Views/Player/TVChannelBrowserOverlay.swift
-@@ -239,8 +239,8 @@
+@@ -246,8 +246,8 @@
                  .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
  
                  VStack(alignment: .leading, spacing: 3) {
@@ -603,10 +603,10 @@ index c9775cc..96b22a5 100644
                          Text(nowTitle)
                              .font(.system(size: 20))
 diff --git a/Lume/Views/Player/TVPlayerPanels.swift b/Lume/Views/Player/TVPlayerPanels.swift
-index d36567a..bccfa42 100644
+index 63ef52d..9e902a3 100644
 --- a/Lume/Views/Player/TVPlayerPanels.swift
 +++ b/Lume/Views/Player/TVPlayerPanels.swift
-@@ -336,10 +336,10 @@
+@@ -352,10 +352,10 @@
              Button(action: action) {
                  VStack(alignment: .leading, spacing: 10) {
                      logo
@@ -620,10 +620,10 @@ index d36567a..bccfa42 100644
                          .font(.system(size: 19))
                          .foregroundStyle(.white.opacity(0.6))
 diff --git a/Lume/Views/Player/VLCPlayerEngineView.swift b/Lume/Views/Player/VLCPlayerEngineView.swift
-index 9647dcf..8d3a578 100644
+index 33d96b5..092ec68 100644
 --- a/Lume/Views/Player/VLCPlayerEngineView.swift
 +++ b/Lume/Views/Player/VLCPlayerEngineView.swift
-@@ -180,7 +180,7 @@ struct VLCPlayerEngineView: View {
+@@ -181,7 +181,7 @@ struct VLCPlayerEngineView: View {
          .subtitleSearch(isPresented: $isSearchingSubtitles, media: media) { subtitle in
              coordinator.loadExternalSubtitle(subtitle)
          }
@@ -633,22 +633,22 @@ index 9647dcf..8d3a578 100644
          .onAppear {
              coordinator.onTime = { current in
 diff --git a/Lume/Views/Settings/EPGSettingsView.swift b/Lume/Views/Settings/EPGSettingsView.swift
-index b7ca9f0..c017d62 100644
+index ffdfbd7..8d1be39 100644
 --- a/Lume/Views/Settings/EPGSettingsView.swift
 +++ b/Lume/Views/Settings/EPGSettingsView.swift
-@@ -69,6 +69,8 @@ struct EPGSettingsView: View {
-             Form {
+@@ -78,6 +78,8 @@ struct EPGSettingsView: View {
                  sourcesSection
                  refreshSection
+                 historySection
 +                // Lume GF: Clean Channel Names (docs/superpowers/specs/2026-09-29-lume-gf-3-look-design.md)
 +                GFChannelNamesSection()
              }
              #if os(macOS)
              .formStyle(.grouped)
-@@ -276,6 +278,8 @@ struct EPGSettingsView: View {
-                 tvSourcesSection
+@@ -299,6 +301,8 @@ struct EPGSettingsView: View {
                  tvAddSection
                  tvRefreshSection
+                 tvHistorySection
 +                // Lume GF: Clean Channel Names
 +                GFChannelNamesTVSection()
              }
@@ -681,10 +681,10 @@ index 218c4ed..10e00d3 100644
                      .lineLimit(1)
                  if let badge = sportsQualityBadge(from: channel.stream.name) {
 diff --git a/Lume/Views/Sports/TVGameDetailSheet.swift b/Lume/Views/Sports/TVGameDetailSheet.swift
-index 4b139a8..edd6ff1 100644
+index ee5350f..ada71f0 100644
 --- a/Lume/Views/Sports/TVGameDetailSheet.swift
 +++ b/Lume/Views/Sports/TVGameDetailSheet.swift
-@@ -338,7 +338,7 @@
+@@ -342,7 +342,7 @@
  
          private func channelName(_ channel: ResolvedChannel, size: CGFloat) -> some View {
              HStack(spacing: 10) {

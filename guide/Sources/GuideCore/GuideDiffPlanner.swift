@@ -7,7 +7,8 @@ import Foundation
 /// stored, old programmes included (the server's catch-up days feed the Apple TV player's replay list), like Lume's own
 /// import. The new file is authoritative only for the span it covers on each channel it guides: a stored programme is
 /// deleted when its channel is in the file, it starts at or after that channel's first programme in the file, and the
-/// file no longer has it. A stored programme that ended more than 12 hours ago and is no longer in the file is dropped
+/// file no longer has it. A stored programme that ended more than 12 hours ago (`keepPast`; longer with Lume 3.6's
+/// Guide History, up to 3 days) and is no longer in the file is dropped
 /// when the file guides its channel, or when no playlist has that channel any more (`allChannels`); another source's
 /// programmes are that source's to drop. A file that was not read completely deletes nothing.
 nonisolated struct GuideDiffPlanner {
@@ -60,11 +61,14 @@ nonisolated struct GuideDiffPlanner {
     private var seen: Set<String> = []
     private var firstStart: [String: Date] = [:]
 
-    init(stored: [String: Stored], claimableChannels: Set<String>, now: Date, allChannels: Set<String>? = nil) {
+    /// `keepPast`: how long an aired programme no longer in the file stays (Lume 3.6's Guide History), never under
+    /// `GuideDiffPlanner.keepPast`.
+    init(stored: [String: Stored], claimableChannels: Set<String>, now: Date, allChannels: Set<String>? = nil,
+         keepPast: TimeInterval = GuideDiffPlanner.keepPast) {
         self.stored = stored
         claimable = claimableChannels
         self.allChannels = allChannels
-        cutoff = now.addingTimeInterval(-Self.keepPast)
+        cutoff = now.addingTimeInterval(-max(Self.keepPast, keepPast))
     }
 
     /// Channels this file guides (programmes on channels this source may claim).

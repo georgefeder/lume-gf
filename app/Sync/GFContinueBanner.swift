@@ -94,9 +94,7 @@ extension PlayableMedia {
     /// The same media resuming at `seconds` (the minute the other device stopped).
     func startingAt(_ seconds: Double) -> PlayableMedia {
         guard seconds > 0 else { return self }
-        return PlayableMedia(id: id, url: url, title: title, subtitle: subtitle, posterURL: posterURL, kind: kind,
-                             startTime: seconds, contentRef: contentRef, channelScope: channelScope,
-                             httpHeaders: httpHeaders)
+        return resuming(at: seconds) // Lume 3.6: keeps the playlist's User-Agent with the rest
     }
 }
 

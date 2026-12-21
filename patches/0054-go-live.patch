@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/KSPlayerControlsOverlay.swift b/Lume/Views/Player/KSPlayerControlsOverlay.swift
-index 35599a1..9ca51c5 100644
+index 43d9744..7d28378 100644
 --- a/Lume/Views/Player/KSPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/KSPlayerControlsOverlay.swift
 @@ -51,6 +51,8 @@ import SwiftUI
@@ -10,8 +10,8 @@ index 35599a1..9ca51c5 100644
 +        var onGoLive: () -> Void = {}
  
          @Environment(\.modelContext) private var modelContext
-         /// Mirrors the backing model's favorite flag; refreshed when the media
-@@ -271,16 +273,7 @@ import SwiftUI
+         @Environment(\.playerControlsMetrics) private var metrics
+@@ -284,16 +286,7 @@ import SwiftUI
          }
  
          private var liveIndicator: some View {
@@ -30,7 +30,7 @@ index 35599a1..9ca51c5 100644
  
          // MARK: - Secondary Controls (grouped glass pill)
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Actions.swift b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
-index 8484424..496f00c 100644
+index 4963380..08cfdd1 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 @@ -8,6 +8,7 @@

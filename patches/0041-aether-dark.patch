@@ -1,13 +1,13 @@
 diff --git a/Lume/Views/Player/AetherEngineEngineView.swift b/Lume/Views/Player/AetherEngineEngineView.swift
-index 42897ec..d4beaca 100644
+index d8fb5ff..6acec57 100644
 --- a/Lume/Views/Player/AetherEngineEngineView.swift
 +++ b/Lume/Views/Player/AetherEngineEngineView.swift
-@@ -145,7 +145,7 @@ import SwiftUI
+@@ -148,7 +148,7 @@ import SwiftUI
              .subtitleSearch(isPresented: $isSearchingSubtitles, media: media) { subtitle in
                  coordinator.loadExternalSubtitle(subtitle)
              }
 -            .preferredColorScheme(.dark)
 +            .gfPlayerContentDark() // Lume GF: dark without switching the app (see GFPlayerAppearance)
-             .nowPlayingTransport(coordinator, advance: onRemoteAdvance)
+             .nowPlayingTransport(owner: coordinator) { .aether(coordinator, advance: onRemoteAdvance) }
              .hueFrameSource(coordinator, isPictureInPicture: coordinator.isPipActive)
              .onAppear {

@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 6be084c..b939470 100644
+index d163636..13326d1 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -95,8 +95,8 @@ struct FullScreenPlayerView: View {
+@@ -97,8 +97,8 @@ struct FullScreenPlayerView: View {
      /// something no engine could play, every engine retrying it every second). Only that attempt plays the TS
      /// address; the engines after it start from the address as listed, as before.
      @State var gfTSRetry: (mediaID: String, engineAttempt: Int)?
@@ -13,7 +13,7 @@ index 6be084c..b939470 100644
      @State var gfCatchupWaiting: String?
      @State var gfCatchupRetryTick = 0
  
-@@ -455,10 +455,15 @@ struct FullScreenPlayerView: View {
+@@ -460,10 +460,15 @@ struct FullScreenPlayerView: View {
      }
  
      /// Lume GF: a catch-up programme the archive refused (the provider's 458, "not ready": a programme just ended, or
@@ -32,7 +32,7 @@ index 6be084c..b939470 100644
      }
  
      private func gfRetryCatchup() -> Bool {
-@@ -467,11 +472,13 @@ struct FullScreenPlayerView: View {
+@@ -472,11 +477,13 @@ struct FullScreenPlayerView: View {
          // the refused player stays up, reporting rather than reconnecting, until the fresh one replaces it
          guard gfCatchupWaiting != id else { return true }
          gfCatchupWaiting = id
@@ -50,7 +50,7 @@ index 6be084c..b939470 100644
              gfCatchupRetryTick += 1
          }
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Actions.swift b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
-index 8312b94..6dee5c2 100644
+index b470c4e..c9e4307 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Actions.swift
 @@ -190,8 +190,42 @@ extension KSPlayerEngineView {
@@ -98,7 +98,7 @@ index 8312b94..6dee5c2 100644
 +    }
  }
 diff --git a/Lume/Views/Player/KSPlayerEngineView+ZapFrame.swift b/Lume/Views/Player/KSPlayerEngineView+ZapFrame.swift
-index 8a157de..f881257 100644
+index 83010f2..f3a658b 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+ZapFrame.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+ZapFrame.swift
 @@ -49,7 +49,7 @@ extension KSPlayerEngineView {
@@ -111,10 +111,10 @@ index 8a157de..f881257 100644
          zapFrameToken &+= 1
          let token = zapFrameToken
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index d9dfa28..a93ec35 100644
+index 06e33c8..8090616 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -501,7 +501,7 @@ struct KSPlayerEngineView: View {
+@@ -502,7 +502,7 @@ struct KSPlayerEngineView: View {
                  // paused behind its Play button.
                  // Lume GF: below the fold they go after a while too, leaving the reflection; a tap there brings them
                  // back (Georgs, 24 Oct). The demo's fold shows them though its made-up channel never plays.
@@ -123,7 +123,7 @@ index d9dfa28..a93ec35 100644
                      controlsOverlay
                          .gfTabletopArea(gfTabletop?.panel, from: .bottom, bottomInset: gfTabletop?.bottomInset ?? 0)
                          // Lume GF: across the whole width beside the iPhone Duo front screen's side column, as the
-@@ -515,14 +515,14 @@ struct KSPlayerEngineView: View {
+@@ -516,14 +516,14 @@ struct KSPlayerEngineView: View {
                      .gfTabletopArea(gfTabletop?.video, from: .top)
  
                  if isBuffering {
@@ -140,7 +140,7 @@ index d9dfa28..a93ec35 100644
                      GFLoadingCloseButton(onClose: { closePlayer() })
                          .transition(.opacity)
                  }
-@@ -548,6 +548,7 @@ struct KSPlayerEngineView: View {
+@@ -549,6 +549,7 @@ struct KSPlayerEngineView: View {
                  observePipState()
                  startStartupWatchdog()
                  seedAdoptedSessionState()

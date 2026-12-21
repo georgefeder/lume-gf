@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/AVPlayerControlsOverlay.swift b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-index ae014d2..3387e70 100644
+index 363f125..e69a0df 100644
 --- a/Lume/Views/Player/AVPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/AVPlayerControlsOverlay.swift
-@@ -395,6 +395,7 @@ import SwiftUI
+@@ -408,6 +408,7 @@ import SwiftUI
                  onEditingChanged: onSliderEditingChanged
              )
              .tint(.white)
@@ -10,7 +10,7 @@ index ae014d2..3387e70 100644
          }
  
          private var timeLabels: some View {
-@@ -412,6 +413,7 @@ import SwiftUI
+@@ -425,6 +426,7 @@ import SwiftUI
  
          private func onSliderEditingChanged(editing: Bool) {
              isSeeking = editing
@@ -38,10 +38,10 @@ index 0e4a9a3..38bbdef 100644
              HStack {
                  Text(timeString(from: isSeeking ? seekPosition : clock.current))
 diff --git a/Lume/Views/Player/VLCPlayerControlsOverlay.swift b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-index 1f3c762..7bd6a73 100644
+index ecae282..a671837 100644
 --- a/Lume/Views/Player/VLCPlayerControlsOverlay.swift
 +++ b/Lume/Views/Player/VLCPlayerControlsOverlay.swift
-@@ -400,6 +400,7 @@ import VLCKit
+@@ -413,6 +413,7 @@ import VLCKit
                  onEditingChanged: onSliderEditingChanged
              )
              .tint(.white)
@@ -49,7 +49,7 @@ index 1f3c762..7bd6a73 100644
          }
  
          private var timeLabels: some View {
-@@ -417,6 +418,7 @@ import VLCKit
+@@ -430,6 +431,7 @@ import VLCKit
  
          private func onSliderEditingChanged(editing: Bool) {
              isSeeking = editing

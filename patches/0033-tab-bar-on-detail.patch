@@ -13,7 +13,7 @@ index 2b9a922..5fb80e4 100644
                  .toolbarBackground(.hidden, for: .navigationBar)
              #endif
 diff --git a/Lume/Views/Series/SeriesDetailView.swift b/Lume/Views/Series/SeriesDetailView.swift
-index f6531ae..1950826 100644
+index fb8a514..f8a7998 100644
 --- a/Lume/Views/Series/SeriesDetailView.swift
 +++ b/Lume/Views/Series/SeriesDetailView.swift
 @@ -82,21 +82,9 @@ struct SeriesDetailView: View {

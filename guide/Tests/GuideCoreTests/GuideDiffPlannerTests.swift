@@ -91,6 +91,19 @@ struct GuideDiffPlannerTests {
         #expect(p.deletions(fileCompleted: true) == [item("a", -14).id, item("b", -20).id].sorted())
     }
 
+    @Test func `a longer Guide History keeps the aired programmes the file dropped that long, never less than 12 hours`() {
+        // Lume 3.6's Guide History at two days: a programme that ended 15 hours ago stays, one from 3 days ago goes
+        var p = GuideDiffPlanner(stored: stored([item("a", -16), item("a", -73)]), claimableChannels: ["a"], now: now,
+                                 keepPast: 48 * hour)
+        _ = p.plan([item("a", 0)])
+        #expect(p.deletions(fileCompleted: true) == [item("a", -73).id])
+        // a shorter setting still keeps 12 hours
+        var short = GuideDiffPlanner(stored: stored([item("a", -10)]), claimableChannels: ["a"], now: now,
+                                     keepPast: 3 * hour)
+        _ = short.plan([item("a", 0)])
+        #expect(short.deletions(fileCompleted: true).isEmpty)
+    }
+
     @Test func `another source's old programmes stay (its catch-up is its own)`() {
         // source 1 may claim b too, but its file does not guide b: source 2's file does
         var p = GuideDiffPlanner(stored: stored([item("a", -14), item("b", -20)]), claimableChannels: ["a", "b"],

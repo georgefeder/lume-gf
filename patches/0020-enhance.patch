@@ -15,10 +15,10 @@ index 7484f46..e85b570 100644
              let state = coordinator.state
              isPlaying = state == .bufferFinished
 diff --git a/Lume/Views/Player/KSPlayerEngineView+Options.swift b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-index d509a13..ef08abb 100644
+index a79650d..ec79556 100644
 --- a/Lume/Views/Player/KSPlayerEngineView+Options.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView+Options.swift
-@@ -253,6 +253,12 @@ enum KSPlayerOptionsFactory {
+@@ -275,6 +275,12 @@ enum KSPlayerOptionsFactory {
          #if os(macOS)
              options.automaticWindowResize = false
          #endif
@@ -32,10 +32,10 @@ index d509a13..ef08abb 100644
      }
  }
 diff --git a/Lume/Views/Settings/PlayerEngineSettingsViews.swift b/Lume/Views/Settings/PlayerEngineSettingsViews.swift
-index e7d7f58..47f9fd7 100644
+index 20e37e1..069cac9 100644
 --- a/Lume/Views/Settings/PlayerEngineSettingsViews.swift
 +++ b/Lume/Views/Settings/PlayerEngineSettingsViews.swift
-@@ -338,6 +338,8 @@ import SwiftUI
+@@ -333,6 +333,8 @@ import SwiftUI
          @AppStorage(PlayerSettings.KSPlayer.liveBufferKey) private var liveBuffer = PlayerSettings.KSPlayer.liveBufferDefault
          @AppStorage(PlayerSettings.KSPlayer.vodBufferKey) private var vodBuffer = PlayerSettings.KSPlayer.vodBufferDefault
          @AppStorage(PlayerSettings.KSPlayer.maxBufferKey) private var maxBuffer = PlayerSettings.KSPlayer.maxBufferDefault
@@ -44,7 +44,7 @@ index e7d7f58..47f9fd7 100644
  
          @State private var showResetConfirmation = false
  
-@@ -354,6 +356,7 @@ import SwiftUI
+@@ -349,6 +351,7 @@ import SwiftUI
                      TVOptionToggleRow(title: "Codec Low Delay", isOn: $codecLowDelay)
                      TVOptionToggleRow(title: "Auto Deinterlace", isOn: $autoDeinterlace)
                      TVOptionToggleRow(title: "Auto Rotate", isOn: $autoRotate)

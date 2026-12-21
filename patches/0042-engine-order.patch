@@ -1,5 +1,5 @@
 diff --git a/Lume/Services/Player/PlayerSettings.swift b/Lume/Services/Player/PlayerSettings.swift
-index fa06592..b100a0f 100644
+index dd8f383..5954591 100644
 --- a/Lume/Services/Player/PlayerSettings.swift
 +++ b/Lume/Services/Player/PlayerSettings.swift
 @@ -111,8 +111,11 @@ nonisolated enum StreamInfoDetailLevel: String, CaseIterable, Identifiable {
@@ -16,10 +16,10 @@ index fa06592..b100a0f 100644
  
      /// Decode the stored priority into a complete, de-duplicated engine list.
 diff --git a/LumeTests/Services/PlayerSettingsTests.swift b/LumeTests/Services/PlayerSettingsTests.swift
-index e54f3ba..93bee8a 100644
+index 17ab4fd..7dc11fa 100644
 --- a/LumeTests/Services/PlayerSettingsTests.swift
 +++ b/LumeTests/Services/PlayerSettingsTests.swift
-@@ -163,19 +163,18 @@ struct PlayerEnginePriorityTests {
+@@ -179,19 +179,18 @@ struct PlayerEnginePriorityTests {
          #expect(resolved.count == PlayerEngineKind.allCases.count)
      }
  
@@ -43,7 +43,7 @@ index e54f3ba..93bee8a 100644
          #endif
          #expect(resolved == PlayerEnginePriority.defaultOrder)
      }
-@@ -186,9 +185,9 @@ struct PlayerEnginePriorityTests {
+@@ -202,9 +201,9 @@ struct PlayerEnginePriorityTests {
              legacyEngineRaw: PlayerEngineKind.vlcKit.rawValue
          )
          #if os(visionOS)
