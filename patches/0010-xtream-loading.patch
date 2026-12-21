@@ -182,7 +182,7 @@ index 4820555..8cdc12d 100644
  
      /// Deletes movies for `playlistId` whose id is absent from `seenIds`.
 diff --git a/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift b/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift
-index 74a1097..f9b3bc8 100644
+index 74a1097..40595b8 100644
 --- a/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift
 +++ b/Lume/Services/Sync/ContentSyncManager+XtreamPhases.swift
 @@ -39,7 +39,10 @@ extension ContentSyncManager {
@@ -197,20 +197,21 @@ index 74a1097..f9b3bc8 100644
  
          var failed: [SyncStep] = []
          // Held outside the loop's task so a cancelled sync takes the next
-@@ -49,6 +52,7 @@ extension ContentSyncManager {
+@@ -49,6 +52,8 @@ extension ContentSyncManager {
  
          try await withTaskCancellationHandler {
              for (index, endpoint) in phases.enumerated() {
-+                try await gfWaitWhilePlaying() // Lume GF: out of sight, a phase starts only while nothing plays here
++                // Lume GF: out of sight, films and series start only while nothing plays here (live channels don't wait)
++                if endpoint != .live { try await gfWaitWhilePlaying() }
                  if index > 0, !prefetch.isHolding { try await spaceContentPhaseRequests() }
                  let interval = Perf.begin(endpoint.syncSignpost)
                  defer { Perf.end(interval) }
-@@ -71,13 +75,15 @@ extension ContentSyncManager {
+@@ -71,13 +76,15 @@ extension ContentSyncManager {
                          )
                      }
  
 -                    if index + 1 < phases.count {
-+                    // Lume GF: out of sight, no download ahead (a phase starts only while nothing plays here)
++                    // Lume GF: out of sight, no download ahead (films and series start only while nothing plays here)
 +                    if index + 1 < phases.count, !gfBackground {
                          prefetch.hold(prefetchXtreamPhase(
                              phases[index + 1], playlist: playlist, playlistId: playlistId, reuseUnchanged: reuseUnchanged, skip: skip
@@ -223,7 +224,7 @@ index 74a1097..f9b3bc8 100644
              }
          } onCancel: {
 diff --git a/Lume/Services/Sync/ContentSyncManager.swift b/Lume/Services/Sync/ContentSyncManager.swift
-index 9b2e62d..84259ef 100644
+index 9b2e62d..b9ed770 100644
 --- a/Lume/Services/Sync/ContentSyncManager.swift
 +++ b/Lume/Services/Sync/ContentSyncManager.swift
 @@ -21,6 +21,10 @@ actor ContentSyncManager {
@@ -288,7 +289,7 @@ index 9b2e62d..84259ef 100644
          let doneContext = ModelContext(modelContainer)
          doneContext.autosaveEnabled = false
          if let dpl = try doneContext.fetch(
-@@ -179,20 +197,80 @@ actor ContentSyncManager {
+@@ -179,20 +197,78 @@ actor ContentSyncManager {
          full: Bool,
          skip: SyncSkipSet
      ) async throws -> [SyncStep] {
@@ -310,14 +311,11 @@ index 9b2e62d..84259ef 100644
 -        // can show them again.
 -        try await syncAllCategories(for: playlist, playlistId: playlistId, progress: progress, full: full)
 +        // can show them again (Lume GF: those of the kinds this sync fetches).
-+        try await gfWaitWhilePlaying()
 +        try await gfSyncCategories(for: playlist, playlistId: playlistId, progress: progress)
  
          // A manual full sync re-imports every phase; a scheduled one skips a
          // phase whose payload is byte-identical to its last import.
 -        return try await syncXtreamContent(
-+        // A manual full sync re-imports every phase; a scheduled one skips a
-+        // phase whose payload is byte-identical to its last import.
 +        let failed = try await syncXtreamContent(
              playlist: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: !full, skip: skip
          )
@@ -364,6 +362,7 @@ index 9b2e62d..84259ef 100644
 +            await progress?.complete(.liveCategories)
 +        }
 +        guard gfScope.includesVOD else { return }
++        try await gfWaitWhilePlaying() // films and series alone, out of sight: only while nothing plays here
 +        Logger.database.info("Starting VOD category sync")
 +        await progress?.start(.movieCategories)
 +        try await syncVODCategories(for: playlist, playlistId: playlistId, progress: progress)
