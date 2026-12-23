@@ -27,6 +27,13 @@ nonisolated enum GFTabletopLayout {
                      panel: CGRect(x: 0, y: fold.maxY, width: size.width, height: size.height - fold.maxY))
     }
 
+    /// Whether the phone stands half folded like a small laptop: a fold runs across it, not top to bottom as in a book.
+    /// Lume 3.6 puts its guide, episodes or details under a small picture on an upright screen; stood up like this the
+    /// halves are the picture's and the controls' instead (Georgs, 23 Dec: "I liked it how we had it before").
+    static func standsUp(folds: [CGRect]) -> Bool {
+        folds.contains { $0.width > $0.height }
+    }
+
     /// How far, in points, the fold's edges may move on the same screen before the player is laid out around them
     /// again. Apple: "As someone folds and unfolds the device, your layout changes with the division", its updates
     /// arriving in layout passes. Laying the whole player out at each one can keep the main thread busy, where KSPlayer

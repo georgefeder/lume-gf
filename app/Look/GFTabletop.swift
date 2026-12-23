@@ -23,7 +23,7 @@ final class GFTabletop {
     private(set) var isPartlyOpen = false
     /// A pending "no fold any more", confirmed after `settle` (a turn can hide the fold for a moment).
     @ObservationIgnored private var closing: Task<Void, Never>?
-    private static let settle: Duration = .milliseconds(600)
+    static let settle: Duration = .milliseconds(600)
     /// How far the phone is open, in degrees (assumed 0 closed, 180 flat; Apple does not say), nil until iOS tells:
     /// the reflection's length follows it (`GFTabletopLayout.reflectionStretch`). Read by the glow each frame.
     @ObservationIgnored private(set) var hingeDegrees: Double?
@@ -504,6 +504,57 @@ private struct GFFoldReader: ViewModifier {
     }
 }
 
+#if os(iOS)
+    extension View {
+        /// Tells Lume 3.6's portrait player whether the phone stands half folded (`GFTabletopLayout.standsUp`), so it
+        /// gives the video the whole screen, where `gfReadsFold` splits it. Goes on the container round the video and
+        /// the pane under it: beside a pane the video's own reader measures only the small picture at the top, which
+        /// the fold never crosses (build 164: the guide took the lower half, Georgs, 23 Dec).
+        func gfReadsStoodUp(into stoodUp: Binding<Bool>) -> some View {
+            modifier(GFStoodUpReader(stoodUp: stoodUp))
+        }
+    }
+
+    private struct GFStoodUpReader: ViewModifier {
+        @Binding var stoodUp: Bool
+        /// The hinge's status changed, so the fold is read again though the screen's size stays the same.
+        @State private var hingeMoves = 0
+        @State private var settling = GFFoldSettling()
+
+        func body(content: Content) -> some View {
+            content
+                .background {
+                    GeometryReader { proxy in
+                        let _ = hingeMoves
+                        let stands = GFTabletopLayout.standsUp(folds: GFTabletop.folds(proxy))
+                        Color.clear
+                            .onChange(of: stands, initial: true) { _, stands in
+                                settling.task?.cancel()
+                                settling.task = nil
+                                if stands {
+                                    stoodUp = true
+                                } else if stoodUp {
+                                    // the fold may go for a moment while the hinge moves: no guide flashing up then
+                                    settling.task = Task {
+                                        try? await Task.sleep(for: GFTabletop.settle)
+                                        guard !Task.isCancelled else { return }
+                                        stoodUp = false
+                                    }
+                                }
+                            }
+                            .onDisappear { settling.task?.cancel() }
+                    }
+                    .ignoresSafeArea()
+                }
+                .background {
+                    Color.clear
+                        .modifier(GFHingeMoves(count: $hingeMoves, tells: false))
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+#endif
+
 /// The fold reader's wait for a still hinge.
 @MainActor
 private final class GFFoldSettling {
@@ -513,14 +564,18 @@ private final class GFFoldSettling {
 /// Counts the hinge's status changes and passes on its angle (iOS 27.1, builds with Xcode 27.1).
 private struct GFHingeMoves: ViewModifier {
     @Binding var count: Int
+    /// Whether this one passes on the angle and logs: the player's own reader does, the container's only counts.
+    var tells = true
 
     @ViewBuilder
     func body(content: Content) -> some View {
         #if os(iOS) && GF_FOLD_API
             if #available(iOS 27.1, *) {
                 content.onHingeChange { old, new in
-                    GFTabletop.shared.hingeMoved(degrees: new.hinge?.angle.degrees,
-                                                 partlyOpen: new.hinge?.status == .partiallyOpen)
+                    if tells {
+                        GFTabletop.shared.hingeMoved(degrees: new.hinge?.angle.degrees,
+                                                     partlyOpen: new.hinge?.status == .partiallyOpen)
+                    }
                     if old.hinge?.status != new.hinge?.status {
                         count &+= 1
                         // and again a moment later: iOS may report the fold region just after the hinge's status
@@ -531,6 +586,7 @@ private struct GFHingeMoves: ViewModifier {
                                 count &+= 1
                             }
                         }
+                        guard tells else { return }
                         let status = new.hinge.map { hinge -> String in
                             let state = hinge.status == .partiallyOpen ? "partly open"
                                 : hinge.status == .fullyOpen ? "fully open"

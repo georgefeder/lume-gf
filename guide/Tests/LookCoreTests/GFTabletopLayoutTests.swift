@@ -19,6 +19,14 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.split(size: CGSize(width: 951, height: 669), folds: [book]) == nil)
     }
 
+    @Test func `the phone stands up when a fold runs across it, not flat and not as a book`() {
+        #expect(GFTabletopLayout.standsUp(folds: [CGRect(x: 0, y: 470, width: 669, height: 11)]))
+        // wherever it lies: Lume's own layout measures the screen without its safe area
+        #expect(GFTabletopLayout.standsUp(folds: [CGRect(x: 0, y: 408, width: 669, height: 26)]))
+        #expect(!GFTabletopLayout.standsUp(folds: []))
+        #expect(!GFTabletopLayout.standsUp(folds: [CGRect(x: 330, y: 0, width: 11, height: 669)]))
+    }
+
     @Test func `a fold too near an edge keeps the player whole`() {
         #expect(GFTabletopLayout.split(size: duo, folds: [CGRect(x: 0, y: 60, width: 669, height: 10)]) == nil)
         #expect(GFTabletopLayout.split(size: duo, folds: [CGRect(x: 0, y: 880, width: 669, height: 10)]) == nil)
