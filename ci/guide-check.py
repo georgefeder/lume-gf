@@ -5,7 +5,8 @@ For Georgs' notes of 2 Oct: posters in a row line up at the top (a title on two 
 shows Recently Watched and the recently added films and series (his Apple TV's Home showed only the sports row). Rows
 below the first screen are never drawn, so the recently added rows are checked on a second picture of Home with
 Recently Watched and Favorites switched off. The continue banner sits whole on screen: above the tab bar and centred on
-the iPhone, top right on the Apple TV's safe area and margins.
+the iPhone, top right on the Apple TV's safe area and margins. The player on an iPhone Duo stood up half folded splits
+at the fold (Georgs, 23 Dec: in build 164 Lume 3.6's guide under a small picture took the lower half instead).
 Positions come from the demo build's log lines ("GFDemo guide geometry:", "GFDemo focused programme:", in points on
 screen), brightness from png-lines.swift. Exit 1 when a check fails. Usage: guide-check.py <screenshots dir>"""
 import os, statistics, subprocess, sys
@@ -15,6 +16,8 @@ FOCUSED = "GFDemo focused programme:"
 RAIL_CARD = "GFDemo rail card:"
 BANNER = "GFDemo banner:"
 BANNER_SHOTS = ("iphone-banner-dark", "tv-banner")
+TABLETOP = "GFDemo tabletop:"
+FOLDED_SHOTS = ("duo-player-folded", "duo-player-opened")
 HOME_TOP = ("Recently Watched",)
 HOME_ADDED = ("Recently Added Movies", "Recently Added Series")
 HOME_SHOTS = {"iphone-home-dark": HOME_TOP, "tv-home": HOME_TOP,
@@ -115,6 +118,22 @@ def banner_ok(b):
         if abs(left - right) > 2:
             return False, "not centred: " + detail
     return True, detail
+
+
+def folded_ok(log_path):
+    """The half folded player from what it last read of the fold ("1 fold region(s) [...] on 466x678: split 327 above,
+    327 below", or "whole" when it was not laid out around it)."""
+    last = None
+    try:
+        with open(log_path, errors="replace") as f:
+            for line in f:
+                if line.startswith(TABLETOP) and "fold region(s)" in line:
+                    last = line[len(TABLETOP):].strip()
+    except OSError:
+        pass
+    if last is None:
+        return False, "the player never read the fold"
+    return ": split " in last, last
 
 
 def residual(values, half=20):
@@ -238,7 +257,8 @@ def run_checks(out, sample):
     for shot in BANNER_SHOTS:
         results.append(("continue banner (%s)" % shot,)
                        + banner_ok(last_fields(os.path.join(logs, shot + ".err"), BANNER)))
-
+    for shot in FOLDED_SHOTS:
+        results.append(("half folded player (%s)" % shot,) + folded_ok(os.path.join(logs, shot + ".err")))
     return results
 
 

@@ -276,6 +276,26 @@ class MainTests(unittest.TestCase):
         self.assertIn("continue banner (tv-banner)", checks)
         self.assertIn("posters level (iphone-movies-dark)", checks)
 
+    def test_a_half_folded_player_split_at_the_fold_passes(self):
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "duo-player-folded.err")
+        with open(log, "w") as f:
+            f.write("GFDemo tabletop: 1 fold region(s) [466x24 at 0,327] on 466x678: split 327 above, 327 below\n"
+                    "GFDemo tabletop: partly open\n")
+        ok, detail = gc.folded_ok(log)
+        self.assertTrue(ok)
+        self.assertIn("327 below", detail)
+
+    def test_a_half_folded_player_squeezed_above_the_guide_fails(self):
+        # build 164: Lume 3.6 gave the video a 16:9 box at the top, too small to split
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "duo-player-folded.err")
+        with open(log, "w") as f:
+            f.write("GFDemo tabletop: 1 fold region(s) [466x24 at 0,327] on 466x678: split 327 above, 327 below\n"
+                    "GFDemo tabletop: 1 fold region(s) [466x24 at 0,119] on 466x262: whole\n")
+        self.assertFalse(gc.folded_ok(log)[0])
+        self.assertFalse(gc.folded_ok(os.path.join(d, "missing.err"))[0])
+
     def test_missing_pictures_and_logs_are_failures_not_passes(self):
         d = tempfile.mkdtemp()
         os.makedirs(os.path.join(d, "logs"))

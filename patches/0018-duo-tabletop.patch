@@ -1,3 +1,53 @@
+diff --git a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
+index ced4346..6ccff4f 100644
+--- a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
++++ b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
+@@ -63,6 +63,9 @@ extension EnvironmentValues {
+         @State private var isEnabled = PlayerSettings.Playback.portraitCompanion
+         @State private var fillsScreen = WindowFillsScreenProbe.keyWindowFillsScreen
+         @State private var isExpanded = false
++        /// Lume GF: an iPhone Duo stands half folded like a small laptop: the picture goes above the fold and the
++        /// controls below it (GFTabletop), with no pane.
++        @State private var gfStoodUp = false
+ 
+         private var isPad: Bool {
+             UIDevice.current.userInterfaceIdiom == .pad
+@@ -70,7 +73,9 @@ extension EnvironmentValues {
+ 
+         var body: some View {
+             GeometryReader { proxy in
+-                let available = companion(for: proxy.size)
++                // Lume GF: the fold is read here too, so the first layout is right already
++                let stoodUp = gfStoodUp || GFTabletopLayout.standsUp(folds: GFTabletop.folds(proxy))
++                let available = companion(for: proxy.size, stoodUp: stoodUp)
+                 let isPortrait = proxy.size.height > proxy.size.width
+                 let companion = isExpanded ? .none : available
+                 let isSplit = companion != .none
+@@ -107,6 +112,7 @@ extension EnvironmentValues {
+                     if fillsScreen != fills { fillsScreen = fills }
+                 }
+             }
++            .gfReadsStoodUp(into: $gfStoodUp) // Lume GF
+             .onAppear { isEnabled = PlayerSettings.Playback.portraitCompanion }
+             .onChange(of: scenePhase) { _, phase in
+                 guard phase == .active else { return }
+@@ -115,12 +121,14 @@ extension EnvironmentValues {
+         }
+ 
+         /// The companion the split layout would show without the expansion.
+-        private func companion(for size: CGSize) -> PlayerCompanionContent {
++        /// Lume GF: none on an iPhone Duo stood up half folded, nor with Rotate to Landscape on, as its setting says
++        /// (it would flash up while the phone turns, as when a Duo is opened flat).
++        private func companion(for size: CGSize, stoodUp: Bool) -> PlayerCompanionContent {
+             PlayerPortraitLayout.resolve(
+                 size: size,
+                 fillsScreen: fillsScreen,
+                 isPad: isPad,
+-                isEnabled: isEnabled,
++                isEnabled: isEnabled && !stoodUp && !PlayerOrientationLock.appliesToNewPlayer,
+                 contentRef: media.contentRef,
+                 isDismissing: isDismissing,
+                 isExpanded: false
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
 index f41badf..8544485 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
