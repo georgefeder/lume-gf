@@ -27,11 +27,12 @@ nonisolated enum GFTabletopLayout {
                      panel: CGRect(x: 0, y: fold.maxY, width: size.width, height: size.height - fold.maxY))
     }
 
-    /// Whether the phone stands half folded like a small laptop: a fold runs across it, not top to bottom as in a book.
-    /// Lume 3.6 puts its guide, episodes or details under a small picture on an upright screen; stood up like this the
-    /// halves are the picture's and the controls' instead (Georgs, 23 Dec: "I liked it how we had it before").
-    static func standsUp(folds: [CGRect]) -> Bool {
-        folds.contains { $0.width > $0.height }
+    /// Which way each fold in a view of `size` runs, coarsely, so it changes when the phone is turned or folded and not
+    /// with every degree of the hinge: "across 669x951" or "down 951x669"; nil without a fold.
+    static func foldWays(folds: [CGRect], size: CGSize) -> String? {
+        guard !folds.isEmpty else { return nil }
+        let ways = folds.map { $0.width > $0.height ? "across" : "down" }.joined(separator: ", ")
+        return "\(ways) \(Int(size.width))x\(Int(size.height))"
     }
 
     /// How far, in points, the fold's edges may move on the same screen before the player is laid out around them

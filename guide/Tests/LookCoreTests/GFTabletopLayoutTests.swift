@@ -19,12 +19,22 @@ struct GFTabletopLayoutTests {
         #expect(GFTabletopLayout.split(size: CGSize(width: 951, height: 669), folds: [book]) == nil)
     }
 
-    @Test func `the phone stands up when a fold runs across it, not flat and not as a book`() {
-        #expect(GFTabletopLayout.standsUp(folds: [CGRect(x: 0, y: 470, width: 669, height: 11)]))
-        // wherever it lies: Lume's own layout measures the screen without its safe area
-        #expect(GFTabletopLayout.standsUp(folds: [CGRect(x: 0, y: 408, width: 669, height: 26)]))
-        #expect(!GFTabletopLayout.standsUp(folds: []))
-        #expect(!GFTabletopLayout.standsUp(folds: [CGRect(x: 330, y: 0, width: 11, height: 669)]))
+    @Test func `which way a fold runs is told apart, not where the hinge moves it`() {
+        let across = { (y: CGFloat, height: CGFloat) in
+            GFTabletopLayout.foldWays(folds: [CGRect(x: 0, y: y, width: 669, height: height)], size: duo)
+        }
+        #expect(across(455.5, 40) == "across 669x951")
+        #expect(across(455.5, 40) == across(450, 51))
+        let book = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+        #expect(GFTabletopLayout.foldWays(folds: [book], size: CGSize(width: 951, height: 669)) == "down 951x669")
+        #expect(GFTabletopLayout.foldWays(folds: [], size: duo) == nil)
+    }
+
+    @Test func `the fold iOS reports on a standing Duo splits the player, with and without the bars' room`() {
+        // Apple's 40 pt strip centred on the 951 pt screen; Lume's layout measures it without the safe area
+        #expect(GFTabletopLayout.split(size: duo, folds: [CGRect(x: 0, y: 455.5, width: 669, height: 40)]) != nil)
+        let inside = CGSize(width: 669, height: 951 - 84 - 34)
+        #expect(GFTabletopLayout.split(size: inside, folds: [CGRect(x: 0, y: 455.5 - 84, width: 669, height: 40)]) != nil)
     }
 
     @Test func `a fold too near an edge keeps the player whole`() {
