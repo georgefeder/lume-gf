@@ -224,6 +224,28 @@ final class GFTabletop {
     }
 }
 
+#if GF_DEMO
+    extension GFTabletop {
+        /// Probe builds: everything a reader sees.
+        static func probe(_ proxy: GeometryProxy) -> String {
+            var regions = "no api"
+            #if os(iOS) && GF_FOLD_API
+                if #available(iOS 27.1, *) {
+                    regions = proxy.reservedRegions(kind: .division, options: .includeInactive)
+                        .map { "\(text($0.frame))\($0.isActive ? " ACTIVE" : " inactive")" }.joined(separator: "; ")
+                }
+                let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                regions += " | interface \(scene?.effectiveGeometry.interfaceOrientation.rawValue ?? -1)"
+                    + " device \(UIDevice.current.orientation.rawValue)"
+                    + " window \(text(scene?.keyWindow?.bounds ?? .zero))"
+            #endif
+            let insets = proxy.safeAreaInsets
+            return "size \(Int(proxy.size.width))x\(Int(proxy.size.height)) at \(text(proxy.frame(in: .global))) insets "
+                + "\(Int(insets.top)),\(Int(insets.leading)),\(Int(insets.bottom)),\(Int(insets.trailing)) regions [\(regions)]"
+        }
+    }
+#endif
+
 /// Where the split player's parts go, in the whole screen's coordinates.
 nonisolated struct GFTabletopFrames: Equatable {
     var video: CGRect
@@ -450,6 +472,11 @@ private struct GFFoldReader: ViewModifier {
                         GFTabletopFrames(video: $0.video, panel: $0.panel, bottomInset: proxy.safeAreaInsets.bottom)
                     }
                     Color.clear
+                        #if GF_DEMO
+                        .onChange(of: GFTabletop.probe(proxy), initial: true) { _, seen in
+                            GFTabletop.log("PROBE player: \(seen)")
+                        }
+                        #endif
                         .onChange(of: split, initial: true) { _, value in
                             settling.task?.cancel()
                             settling.task = nil
@@ -528,6 +555,11 @@ private struct GFFoldReader: ViewModifier {
                         let _ = hingeMoves
                         let stands = GFTabletopLayout.standsUp(folds: GFTabletop.folds(proxy))
                         Color.clear
+                            #if GF_DEMO
+                            .onChange(of: GFTabletop.probe(proxy), initial: true) { _, seen in
+                                GFTabletop.log("PROBE container: \(seen)")
+                            }
+                            #endif
                             .onChange(of: stands, initial: true) { _, stands in
                                 settling.task?.cancel()
                                 settling.task = nil

@@ -1,0 +1,71 @@
+name: Duo fold probe
+# Temporary, on probe/** only: a real fold on the iPhone Duo simulator with build 161's code (Lume 3.5.2, the last one
+# that worked on Georgs' phone) beside build 165's.
+on:
+  push:
+    branches: ['probe/**']
+permissions:
+  contents: read
+concurrency:
+  group: duo-fold-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fold:
+    name: ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: build-165, ours: '', lume: v3.6.0 }
+          - { name: build-161, ours: 7009f96c33b75061658385f5027721808821833b, lume: v3.5.2 }
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: tools }
+      - uses: actions/checkout@v5
+        with: { path: gf, ref: '${{ matrix.ours || github.sha }}' }
+      - uses: actions/checkout@v5
+        with: { repository: bilipp/Lume, ref: '${{ matrix.lume }}', path: Lume }
+      - id: refs
+        run: |
+          echo "engine=$(sh gf/ci/engine-ref.sh Lume)" >> "$GITHUB_OUTPUT"
+          echo "recorder=$(sh gf/ci/engine-ref.sh Lume RECORDER)" >> "$GITHUB_OUTPUT"
+          echo "cloud=$(sh gf/ci/engine-ref.sh Lume CLOUD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        with: { repository: bilipp/LumeEngine, ref: '${{ steps.refs.outputs.engine }}', path: LumeEngine }
+      - if: steps.refs.outputs.recorder != ''
+        uses: actions/checkout@v5
+        with: { repository: bilipp/LumeRecorder, ref: '${{ steps.refs.outputs.recorder }}', path: LumeRecorder }
+      - if: steps.refs.outputs.cloud != ''
+        uses: actions/checkout@v5
+        with: { repository: bilipp/LumeCloud, ref: '${{ steps.refs.outputs.cloud }}', path: LumeCloud }
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app && xcodebuild -version
+      - run: xcodebuild -downloadComponent MetalToolchain
+      - run: sh gf/ci/apply-patches.sh gf Lume && sh gf/ci/add-sources.sh gf Lume
+      - run: sh gf/ci/apply-dep-patches.sh gf Lume "$RUNNER_TEMP/spm"
+      - name: Build
+        run: |
+          RT=$(xcrun simctl list runtimes --json | python3 -c 'import json,sys
+          r=[x for x in json.load(sys.stdin)["runtimes"] if x.get("platform")=="iOS" and x.get("isAvailable") and x["version"].startswith("27.1")]
+          print(r[-1]["identifier"])')
+          UDID=$(xcrun simctl create "GF iPhone Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo "$RT")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcodebuild build -project Lume/Lume.xcodeproj -scheme Lume -configuration Debug -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO \
+            'OTHER_SWIFT_FLAGS=$(inherited) -D GF_DEMO -D GF_FOLD_API' \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -disableAutomaticPackageResolution -quiet
+      - name: Fold
+        run: |
+          tools/ci/hinge/hinge build-helper
+          xcrun simctl bootstatus "$UDID" -b >/dev/null
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl launch "$UDID" com.apple.Preferences || true
+          sleep 60
+          sh tools/ci/duo-fold.sh "$UDID" "$(plutil -extract CFBundleIdentifier raw -o - "$APP/Info.plist")" "$RUNNER_TEMP/fold"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'fold-${{ matrix.name }}', path: '${{ runner.temp }}/fold', if-no-files-found: warn }
