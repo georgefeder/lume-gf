@@ -5,6 +5,8 @@ import Testing
 struct GFTabletopLayoutTests {
     // the iPhone Duo's inner display in portrait, in points at 3x (2007 x 2853 px)
     let duo = CGSize(width: 669, height: 951)
+    // Apple's 40 pt strip across its middle, which bends along 475.5
+    let strip = CGRect(x: 0, y: 455.5, width: 669, height: 40)
 
     @Test func `a fold across the screen puts the picture above it and the controls below`() {
         let fold = CGRect(x: 0, y: 470, width: 669, height: 11)
@@ -76,12 +78,32 @@ struct GFTabletopLayoutTests {
         #expect(!waits(shown, tall, CGSize(width: 669, height: 1000)))
     }
 
-    @Test func `the picture stands on the fold`() {
-        let above = CGRect(x: 0, y: 0, width: 669, height: 470)
-        #expect(GFTabletopLayout.picture(in: above, aspect: 2) == CGRect(x: 0, y: 135.5, width: 669, height: 334.5))
-        #expect(GFTabletopLayout.picture(in: above, aspect: nil) == above)
-        // narrower than the room (as a 4:3 channel on the Duo): all of its height, centred
-        #expect(GFTabletopLayout.picture(in: above, aspect: 1) == CGRect(x: 99.5, y: 0, width: 470, height: 470))
+    @Test func `the picture sits in the middle of the upper half`() throws {
+        let split = try #require(GFTabletopLayout.split(size: duo, folds: [strip]))
+        #expect(split.hinge == 475.5)
+        let wide = GFTabletopLayout.picture(in: split, aspect: 16.0 / 9)
+        #expect(wide.width == 669 && abs(wide.height - 376.3) < 0.1)
+        #expect(abs(wide.minY - 49.6) < 0.1) // as much black above it ...
+        #expect(abs((split.hinge - wide.maxY) - wide.minY) < 0.001) // ... as down to the hinge
+        // a film's wider shape too
+        let film = GFTabletopLayout.picture(in: split, aspect: 2.39)
+        #expect(abs((split.hinge - film.maxY) - film.minY) < 0.001)
+        // all the room above the strip while the shape is unknown
+        #expect(GFTabletopLayout.picture(in: split, aspect: nil) == split.video)
+    }
+
+    @Test func `the picture never reaches into the strip that bends`() throws {
+        let split = try #require(GFTabletopLayout.split(size: duo, folds: [strip]))
+        // narrower than the room (a 4:3 channel): all of its height, centred across
+        let old = GFTabletopLayout.picture(in: split, aspect: 1)
+        #expect(old == CGRect(x: 106.75, y: 0, width: 455.5, height: 455.5))
+        // nearly as tall as the room: stands on the strip rather than in it
+        let tall = GFTabletopLayout.picture(in: split, aspect: 1.5)
+        #expect(tall.height == 446 && tall.maxY == 455.5)
+        for step in 0 ... 200 { // every shape from 1:1 to 3:1
+            let picture = GFTabletopLayout.picture(in: split, aspect: 1 + CGFloat(step) / 100)
+            #expect(picture.minY >= 0 && picture.maxY <= split.video.maxY)
+        }
     }
 
     @Test func `the reflection follows the hinge`() {

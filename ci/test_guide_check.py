@@ -312,6 +312,29 @@ class MainTests(unittest.TestCase):
                     "GFDemo tabletop: layer for 0,495 669x455 landed at 0,495 669x455\n")
         self.assertFalse(gc.folded_ok(log)[0])
 
+    def test_the_picture_in_the_middle_of_the_upper_half_passes_and_one_on_the_fold_fails(self):
+        # Georgs, 26 Dec, on build 166: it stood on the fold, all the black above it
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "duo-player-folded.err")
+        split = ("GFDemo tabletop: 1 fold region(s) [466x24 at 0,327] on 466x678: split 327 above, 327 below\n"
+                 "GFDemo tabletop: layer for 0,0 466x327 landed at 0,0 466x327\n"
+                 "GFDemo tabletop: layer for 0,351 466x327 landed at 0,351 466x327\n")
+        with open(log, "w") as f:
+            f.write(split + "GFDemo tabletop: layer for 0,38 466x262 landed at 0,38 466x262\n")
+        self.assertEqual(gc.centred_ok(log), (True, "38 points above the picture, 39 down to the hinge"))
+        with open(log, "w") as f:
+            f.write(split + "GFDemo tabletop: layer for 0,64 466x262 landed at 0,64 466x262\n")
+        self.assertFalse(gc.centred_ok(log)[0])
+        # asked for in the middle, laid out elsewhere
+        with open(log, "w") as f:
+            f.write(split + "GFDemo tabletop: layer for 0,38 466x262 landed at 0,64 466x262\n")
+        self.assertFalse(gc.centred_ok(log)[0])
+        # nothing played, so no picture had a shape to centre
+        with open(log, "w") as f:
+            f.write(split)
+        self.assertFalse(gc.centred_ok(log)[0])
+        self.assertFalse(gc.centred_ok(os.path.join(d, "missing.err"))[0])
+
     def test_another_player_goes_above_the_fold_whole(self):
         d = tempfile.mkdtemp()
         log = os.path.join(d, "duo-player-folded-avplayer.err")

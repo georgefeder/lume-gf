@@ -243,6 +243,11 @@ nonisolated struct GFTabletopFrames: Equatable {
     var split: GFTabletopLayout.Split {
         GFTabletopLayout.Split(video: video, panel: panel)
     }
+
+    /// The upper half down to the hinge, for what sits in its middle, as the picture does (the spinner, an error).
+    var upperHalf: CGRect {
+        CGRect(x: video.minX, y: video.minY, width: video.width, height: split.hinge - video.minY)
+    }
 }
 
 extension EnvironmentValues {
@@ -268,8 +273,8 @@ final class GFReflection {
     @ObservationIgnored private(set) var isLive = false
     /// The frame the player shows now, for the glow.
     @ObservationIgnored var currentFrame: () -> PixelBufferProtocol? = { nil }
-    /// The picture's shape (width over height as shown), nil until a frame tells: the picture stands on the fold with
-    /// its reflection under it (`GFTabletopLayout.picture`).
+    /// The picture's shape (width over height as shown), nil until a frame tells: it places the picture in the upper
+    /// half (`GFTabletopLayout.picture`).
     private(set) var videoAspect: CGFloat?
 
     func setLive(_ live: Bool) {
@@ -992,14 +997,20 @@ nonisolated final class GFFrameShrinker: @unchecked Sendable {
 }
 
 extension KSPlayerEngineView {
-    /// Where the picture goes while the player is split: standing on the fold (`GFTabletopLayout.picture`).
+    /// Where the picture goes while the player is split: the middle of the upper half (`GFTabletopLayout.picture`).
     var gfPicture: CGRect? {
-        gfTabletop.map { GFTabletopLayout.picture(in: $0.video, aspect: gfReflection.videoAspect) }
+        gfTabletop.map { GFTabletopLayout.picture(in: $0.split, aspect: gfReflection.videoAspect) }
+    }
+
+    /// The upper half down to the picture's foot, for what sits on the picture's lower edge (subtitles, Skip Intro).
+    var gfToPicturesFoot: CGRect? {
+        guard let video = gfTabletop?.video, let gfPicture else { return nil }
+        return CGRect(x: video.minX, y: video.minY, width: video.width, height: gfPicture.maxY - video.minY)
     }
 
     /// Keeps the reflection going while the player is split (only KSMEPlayer): its frames live when they are on the
     /// GPU; otherwise the frame on screen about once a second, shrunk off the main thread, only while the stream plays
-    /// in the foreground. Also the picture's shape, four times a second, so the picture stands on the fold from its
+    /// in the foreground. Also the picture's shape, four times a second, so the picture is in its place from its
     /// first frame and takes a new channel's shape as it starts. Nothing once the player is whole again.
     func gfFollowReflection() async {
         guard gfTabletop != nil else {
