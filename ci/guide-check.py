@@ -18,6 +18,8 @@ BANNER = "GFDemo banner:"
 BANNER_SHOTS = ("iphone-banner-dark", "tv-banner")
 TABLETOP = "GFDemo tabletop:"
 LANDED = re.compile(r"GFDemo tabletop: layer for (-?\d+,-?\d+ \d+x\d+) landed at (-?\d+,-?\d+ \d+x\d+)")
+# the strip's height and top, from "1 fold region(s) [466x24 at 0,327] on ..."
+FOLD = re.compile(r"GFDemo tabletop: 1 fold region\(s\) \[\d+x(\d+) at -?\d+,(\d+)\]")
 FOLDED_SHOTS = ("duo-player-folded", "duo-player-opened")
 # the same with a player that doesn't split itself (any engine but KSPlayer): it goes above the fold whole
 ABOVE_SHOTS = ("duo-player-folded-avplayer",)
@@ -155,6 +157,32 @@ def folded_ok(log_path):
     return True, last
 
 
+def centred_ok(log_path):
+    """The picture of the half folded player in the middle of the upper half: as much black above it as down to the
+    hinge, the middle of the strip iOS keeps clear (Georgs, 26 Dec: in build 166 it stood on the fold). The picture's
+    layer is the one that starts below the top and ends above the strip; 2 points for the log's whole numbers. Only a
+    16:9 test stream shows it: a 4:3 one fills the half."""
+    strip = picture = None
+    try:
+        with open(log_path, errors="replace") as f:
+            for line in f:
+                fold = FOLD.match(line)
+                if fold:
+                    strip = [int(n) for n in fold.groups()]
+                m = LANDED.match(line)
+                if m and strip:
+                    want, got = [[int(n) for n in m.group(i).replace("x", " ").replace(",", " ").split()]
+                                 for i in (1, 2)]
+                    if want[1] > 0 and want[1] + want[3] <= strip[1]:
+                        picture = got
+    except OSError:
+        pass
+    if picture is None:
+        return False, "no picture with a shape above the fold (did the test stream play?)"
+    above, below = picture[1], strip[1] + strip[0] // 2 - picture[1] - picture[3]
+    return abs(above - below) <= 2, "%d points above the picture, %d down to the hinge" % (above, below)
+
+
 def above_ok(log_path):
     """A player that doesn't split itself, from "avPlayer goes above the fold whole" in its log."""
     try:
@@ -290,6 +318,8 @@ def run_checks(out, sample):
                        + banner_ok(last_fields(os.path.join(logs, shot + ".err"), BANNER)))
     for shot in FOLDED_SHOTS:
         results.append(("half folded player (%s)" % shot,) + folded_ok(os.path.join(logs, shot + ".err")))
+        results.append(("picture centred above the hinge (%s)" % shot,)
+                       + centred_ok(os.path.join(logs, shot + ".err")))
     for shot in ABOVE_SHOTS:
         results.append(("half folded, another player (%s)" % shot,) + above_ok(os.path.join(logs, shot + ".err")))
     return results

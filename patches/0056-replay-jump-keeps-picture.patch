@@ -124,12 +124,12 @@ index 06e33c8..8090616 100644
                          .gfTabletopArea(gfTabletop?.panel, from: .bottom, bottomInset: gfTabletop?.bottomInset ?? 0)
                          // Lume GF: across the whole width beside the iPhone Duo front screen's side column, as the
 @@ -516,14 +516,14 @@ struct KSPlayerEngineView: View {
-                     .gfTabletopArea(gfTabletop?.video, from: .top)
+                     .gfTabletopArea(gfToPicturesFoot, from: .top)
  
                  if isBuffering {
 -                    PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
 +                    PlayerLoadingIndicator(title: hasStartedPlayback || gfJumped ? nil : media.title, onClose: closePlayer)
-                         .gfTabletopArea(gfTabletop?.video, from: .top)
+                         .gfTabletopArea(gfTabletop?.upperHalf, from: .top)
                          .gfControlsBesideSideColumn() // Lume GF: centred on the iPhone Duo's outer screen
                          .transition(.opacity)
                  }

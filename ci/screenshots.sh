@@ -13,6 +13,9 @@ LOGS="$OUT/logs"; mkdir -p "$LOGS"; DIED=0; FLASHED=0; NOFILM=0; NOPIC=0  # the 
 SHOT_DISPLAYS=""  # "<id>:<name> ..." while shooting a simulator with more than one display
 # Apple's public HLS test stream (bipbop), for the shots that need a playing picture
 TEST_STREAM="https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8"
+# the same in 16:9, as the channels are, for the half folded player: a 4:3 picture fills the upper half, so it cannot
+# show whether the picture sits in its middle
+WIDE_STREAM="https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8"
 SPMARGS=""
 [ -n "${GF_SPM:-}" ] && SPMARGS="-clonedSourcePackagesDirPath $GF_SPM -disableAutomaticPackageResolution"
 
@@ -214,14 +217,14 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   # reflection; Apple's public test stream plays, the demo's made-up channels never do. Leaning back a little, then
   # opened further: the reflection is shorter
   shoot "$DUO" "$DBID" duo-player-folded -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 \
-    -GFDemoStream "$TEST_STREAM"
+    -GFDemoStream "$WIDE_STREAM"
   # a few seconds on: the glow below the fold follows the playing picture
   later "$DUO" duo-player-folded
   shoot "$DUO" "$DBID" duo-player-opened -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 125 \
-    -GFDemoStream "$TEST_STREAM"
+    -GFDemoStream "$WIDE_STREAM"
   # and with Apple's player, which has no split of its own (KSPlayer falling back to it): whole, above the fold
   shoot "$DUO" "$DBID" duo-player-folded-avplayer -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 \
-    -player.enginePriority avPlayer -GFDemoStream "$TEST_STREAM"
+    -player.enginePriority avPlayer -GFDemoStream "$WIDE_STREAM"
   SHOT_DISPLAYS=""
   xcrun simctl shutdown "$DUO" >/dev/null 2>&1 || true
 else

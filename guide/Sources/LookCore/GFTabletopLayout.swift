@@ -10,6 +10,8 @@ nonisolated enum GFTabletopLayout {
         var video: CGRect
         /// Below the fold: the controls.
         var panel: CGRect
+        /// The line the screen bends along: the middle of the strip iOS keeps clear between the two.
+        var hinge: CGFloat { (video.maxY + panel.minY) / 2 }
     }
 
     /// The least height either side of the fold needs before the player splits: the controls' bars and buttons need
@@ -60,13 +62,21 @@ nonisolated enum GFTabletopLayout {
         return (foldMove(from: shown, to: read) ?? foldSlack) < foldSlack
     }
 
-    /// The picture above the fold, standing on it: as big as its shape fits in `video`, centred across, its reflection
-    /// starting faintly below the crease (Georgs, 24 Oct, on Netflix's). All of `video` while the shape is unknown.
-    static func picture(in video: CGRect, aspect: CGFloat?) -> CGRect {
+    /// The picture, as big as its shape fits above the fold, in the middle of the upper half: as much black above it as
+    /// between it and the hinge (Georgs, 26 Dec, on build 166, where it stood on the fold: "towards the bottom, like more
+    /// towards the hinge ... it should be like more centered"). The half ends at the hinge, not at iOS's strip round it:
+    /// seen from the front, a strip bent evenly turns the corner 1 to 6 points below its middle (130° to 90° open), so
+    /// the middle is within 3 points of the seen one. A picture too tall for that (4:3) keeps off the strip, which
+    /// bends. All of the room above the strip while the shape is unknown.
+    /// The glow stays as it was: light from a picture this far up is brightest about 80 to 90 points from the hinge
+    /// (45 to 50 from one on the fold), nearer to where the glow is full (`glowEaseIn`).
+    static func picture(in split: Split, aspect: CGFloat?) -> CGRect {
+        let video = split.video
         guard let aspect, aspect > 0 else { return video }
         let height = min(video.height, video.width / aspect)
         let width = min(video.width, height * aspect)
-        return CGRect(x: video.midX - width / 2, y: video.maxY - height, width: width, height: height)
+        let centred = video.minY + (split.hinge - video.minY - height) / 2
+        return CGRect(x: video.midX - width / 2, y: min(centred, video.maxY - height), width: width, height: height)
     }
 
     /// The longest the reflection gets, leaning far forward: the glow is drawn this long and stretched to the hinge's.

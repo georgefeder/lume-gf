@@ -129,7 +129,7 @@ index 8544485..635223c 100644
 @@ -516,6 +519,13 @@ struct KSPlayerEngineView: View {
                  if isBuffering {
                      PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
-                         .gfTabletopArea(gfTabletop?.video, from: .top)
+                         .gfTabletopArea(gfTabletop?.upperHalf, from: .top)
 +                        .gfControlsBesideSideColumn() // Lume GF: centred on the iPhone Duo's outer screen
 +                        .transition(.opacity)
 +                }
@@ -143,7 +143,7 @@ index 8544485..635223c 100644
 @@ -526,6 +536,7 @@ struct KSPlayerEngineView: View {
                          onClose: { closePlayer() }
                      )
-                     .gfTabletopArea(gfTabletop?.video, from: .top)
+                     .gfTabletopArea(gfTabletop?.upperHalf, from: .top)
 +                    .gfControlsBesideSideColumn() // Lume GF: centred on the iPhone Duo's outer screen
                      .transition(.opacity)
                  }

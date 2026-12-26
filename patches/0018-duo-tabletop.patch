@@ -122,7 +122,7 @@ index f41badf..f9d2e8f 100644
                      }
                  }
                  .playerSurfaceIgnoresSafeArea()
-+                .gfTabletopArea(gfPicture, from: .top) // Lume GF: standing on the fold when stood up
++                .gfTabletopArea(gfPicture, from: .top) // Lume GF: in the middle of the upper half when stood up
  
                  gfUndrawnCover
 +                    .gfTabletopArea(gfTabletop?.video, from: .top)
@@ -139,7 +139,7 @@ index f41badf..f9d2e8f 100644
                  // `subtitleModel.parts`, but the bare `KSVideoPlayer` above draws
                  // only video — this overlay renders those parts on screen.
                  KSSubtitleOverlay(subtitleModel: coordinator.subtitleModel)
-+                    .gfTabletopArea(gfTabletop?.video, from: .top)
++                    .gfTabletopArea(gfToPicturesFoot, from: .top)
  
                  // Hold the controls back until the stream starts, so the loading
                  // indicator stands in for a player that would otherwise look
@@ -156,11 +156,11 @@ index f41badf..f9d2e8f 100644
 -                episodeOverlays(controlsVisible: isControlsVisible) { coordinator.seek(time: $0) }
 +                // Lume GF: controls below the fold leave Skip Intro room on the picture
 +                episodeOverlays(controlsVisible: isControlsVisible && gfTabletop == nil) { coordinator.seek(time: $0) }
-+                    .gfTabletopArea(gfTabletop?.video, from: .top)
++                    .gfTabletopArea(gfToPicturesFoot, from: .top)
  
                  if isBuffering {
                      PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
-+                        .gfTabletopArea(gfTabletop?.video, from: .top)
++                        .gfTabletopArea(gfTabletop?.upperHalf, from: .top)
                          .transition(.opacity)
                  }
  
@@ -168,7 +168,7 @@ index f41badf..f9d2e8f 100644
                          onRetry: { retryPlayback() },
                          onClose: { closePlayer() }
                      )
-+                    .gfTabletopArea(gfTabletop?.video, from: .top)
++                    .gfTabletopArea(gfTabletop?.upperHalf, from: .top)
                      .transition(.opacity)
                  }
              }
