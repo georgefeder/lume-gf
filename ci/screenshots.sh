@@ -219,6 +219,9 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   later "$DUO" duo-player-folded
   shoot "$DUO" "$DBID" duo-player-opened -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 125 \
     -GFDemoStream "$TEST_STREAM"
+  # and with Apple's player, which has no split of its own (KSPlayer falling back to it): whole, above the fold
+  shoot "$DUO" "$DBID" duo-player-folded-avplayer -GFDemo list -GFDemoMoves play -GFDemoFold 1 -GFDemoHinge 95 \
+    -player.enginePriority avPlayer -GFDemoStream "$TEST_STREAM"
   SHOT_DISPLAYS=""
   xcrun simctl shutdown "$DUO" >/dev/null 2>&1 || true
 else

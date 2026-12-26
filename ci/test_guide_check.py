@@ -281,7 +281,10 @@ class MainTests(unittest.TestCase):
         log = os.path.join(d, "duo-player-folded.err")
         with open(log, "w") as f:
             f.write("GFDemo tabletop: 1 fold region(s) [466x24 at 0,327] on 466x678: split 327 above, 327 below\n"
-                    "GFDemo tabletop: partly open\n")
+                    "GFDemo tabletop: partly open\n"
+                    "GFDemo tabletop: layer for 0,0 466x327 landed at 233,0 0x327\n"
+                    "GFDemo tabletop: layer for 0,0 466x327 landed at 0,0 466x327\n"
+                    "GFDemo tabletop: layer for 0,351 466x327 landed at 0,351 466x327\n")
         ok, detail = gc.folded_ok(log)
         self.assertTrue(ok)
         self.assertIn("327 below", detail)
@@ -295,6 +298,30 @@ class MainTests(unittest.TestCase):
                     "GFDemo tabletop: 1 fold region(s) [466x24 at 0,119] on 466x262: whole\n")
         self.assertFalse(gc.folded_ok(log)[0])
         self.assertFalse(gc.folded_ok(os.path.join(d, "missing.err"))[0])
+
+    def test_a_half_folded_player_that_reads_the_fold_and_stays_whole_fails(self):
+        # build 165 on Georgs' phone: the fold was read, the guide went, the picture stayed in the middle
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "duo-player-folded.err")
+        split = "GFDemo tabletop: 1 fold region(s) [669x40 at 0,455] on 669x951: split 455 above, 455 below\n"
+        with open(log, "w") as f:
+            f.write(split)
+        self.assertFalse(gc.folded_ok(log)[0])
+        with open(log, "w") as f:
+            f.write(split + "GFDemo tabletop: layer for 0,0 669x455 landed at 0,248 669x455\n"
+                    "GFDemo tabletop: layer for 0,495 669x455 landed at 0,495 669x455\n")
+        self.assertFalse(gc.folded_ok(log)[0])
+
+    def test_another_player_goes_above_the_fold_whole(self):
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "duo-player-folded-avplayer.err")
+        self.assertFalse(gc.above_ok(log)[0])
+        with open(log, "w") as f:
+            f.write("GFDemo tabletop: avPlayer goes above the fold whole\n")
+        self.assertTrue(gc.above_ok(log)[0])
+        with open(log, "w") as f:
+            f.write("GFDemo tabletop: ksPlayer splits round the fold\n")
+        self.assertFalse(gc.above_ok(log)[0])
 
     def test_missing_pictures_and_logs_are_failures_not_passes(self):
         d = tempfile.mkdtemp()

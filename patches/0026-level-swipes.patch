@@ -1,11 +1,11 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index f23c300..c18b09e 100644
+index d713716..ce261cd 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -251,7 +251,9 @@ struct FullScreenPlayerView: View {
-                     media: activeMedia,
-                     onSelect: switchMedia,
-                     isDismissing: isDismissing,
+@@ -254,7 +254,9 @@ struct FullScreenPlayerView: View {
+                     // Lume GF: which player an iPhone Duo stood up half folded gets (GFTabletop)
+                     gfEngine: showsCastSurface ? "casting" : engine.rawValue,
+                     gfSplitsItself: engine == .ksPlayer && !showsCastSurface && displayMedia != nil,
 -                    video: { playerView }
 +                    // Lume GF: up and down on the left half of the picture sets the brightness, on the right the volume
 +                    // (Georgs, 3 Nov); in Lume 3.6's portrait layout only on the picture, not the guide under it

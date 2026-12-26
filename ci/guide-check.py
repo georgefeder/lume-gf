@@ -9,7 +9,7 @@ the iPhone, top right on the Apple TV's safe area and margins. The player on an 
 at the fold (Georgs, 23 Dec: in build 164 Lume 3.6's guide under a small picture took the lower half instead).
 Positions come from the demo build's log lines ("GFDemo guide geometry:", "GFDemo focused programme:", in points on
 screen), brightness from png-lines.swift. Exit 1 when a check fails. Usage: guide-check.py <screenshots dir>"""
-import os, statistics, subprocess, sys
+import os, re, statistics, subprocess, sys
 
 GEOMETRY = "GFDemo guide geometry:"
 FOCUSED = "GFDemo focused programme:"
@@ -17,7 +17,10 @@ RAIL_CARD = "GFDemo rail card:"
 BANNER = "GFDemo banner:"
 BANNER_SHOTS = ("iphone-banner-dark", "tv-banner")
 TABLETOP = "GFDemo tabletop:"
+LANDED = re.compile(r"GFDemo tabletop: layer for (-?\d+,-?\d+ \d+x\d+) landed at (-?\d+,-?\d+ \d+x\d+)")
 FOLDED_SHOTS = ("duo-player-folded", "duo-player-opened")
+# the same with a player that doesn't split itself (any engine but KSPlayer): it goes above the fold whole
+ABOVE_SHOTS = ("duo-player-folded-avplayer",)
 HOME_TOP = ("Recently Watched",)
 HOME_ADDED = ("Recently Added Movies", "Recently Added Series")
 HOME_SHOTS = {"iphone-home-dark": HOME_TOP, "tv-home": HOME_TOP,
@@ -133,7 +136,35 @@ def folded_ok(log_path):
         pass
     if last is None:
         return False, "the player never read the fold"
-    return ": split " in last, last
+    if ": split " not in last:
+        return False, last
+    # and the picture and the controls really landed in their halves: build 165 read the fold in two places, dropped the
+    # guide by one and kept the picture in the middle by the other (Georgs, 25 Dec)
+    landed = {}
+    with open(log_path, errors="replace") as f:
+        for line in f:
+            m = LANDED.match(line)
+            if m:
+                want, got = [[int(n) for n in m.group(i).replace("x", " ").replace(",", " ").split()] for i in (1, 2)]
+                landed[want[1]] = (want, got)
+    if len(landed) < 2:
+        return False, last + "; not laid out round it"
+    for want, got in landed.values():
+        if abs(want[1] - got[1]) > 1 or abs(want[3] - got[3]) > 1:
+            return False, last + "; a layer for %s landed at %s" % (want, got)
+    return True, last
+
+
+def above_ok(log_path):
+    """A player that doesn't split itself, from "avPlayer goes above the fold whole" in its log."""
+    try:
+        with open(log_path, errors="replace") as f:
+            told = [line[len(TABLETOP):].strip() for line in f if line.startswith(TABLETOP) and "the fold" in line]
+    except OSError:
+        told = []
+    if not told:
+        return False, "no word of what plays above the fold"
+    return told[-1].endswith("goes above the fold whole"), told[-1]
 
 
 def residual(values, half=20):
@@ -259,6 +290,8 @@ def run_checks(out, sample):
                        + banner_ok(last_fields(os.path.join(logs, shot + ".err"), BANNER)))
     for shot in FOLDED_SHOTS:
         results.append(("half folded player (%s)" % shot,) + folded_ok(os.path.join(logs, shot + ".err")))
+    for shot in ABOVE_SHOTS:
+        results.append(("half folded, another player (%s)" % shot,) + above_ok(os.path.join(logs, shot + ".err")))
     return results
 
 

@@ -228,6 +228,8 @@ final class GFTabletop {
 nonisolated struct GFTabletopFrames: Equatable {
     var video: CGRect
     var panel: CGRect
+    /// The status bar's room at the top of the picture's half.
+    var topInset: CGFloat
     /// The home indicator's room at the bottom of the panel.
     var bottomInset: CGFloat
 
@@ -241,6 +243,14 @@ nonisolated struct GFTabletopFrames: Equatable {
     var split: GFTabletopLayout.Split {
         GFTabletopLayout.Split(video: video, panel: panel)
     }
+}
+
+extension EnvironmentValues {
+    /// The split of an iPhone Duo stood up half folded, for the engine playing; nil when the player is whole. Read once,
+    /// round the whole player (Lume 3.6's `PlayerPortraitContainer`): build 165 read the fold there to drop the guide
+    /// and once more inside KSPlayer's view to split it, and on Georgs' phone the guide went while the picture stayed
+    /// in the middle of the whole screen (25 Dec).
+    @Entry var gfTabletopFrames: GFTabletopFrames?
 }
 
 /// What the reflection shows, kept out of the player's own state (a change redraws only the reflection, not the
@@ -288,7 +298,8 @@ final class GFReflection {
 
 extension View {
     /// Reads the fold across the player into `frames` (nil when there is none) and tells `GFTabletop` whether the
-    /// phone is partly open.
+    /// phone is partly open. Goes round the whole player, once, whichever engine plays (`EnvironmentValues
+    /// .gfTabletopFrames` hands the split down).
     func gfReadsFold(into frames: Binding<GFTabletopFrames?>) -> some View {
         modifier(GFFoldReader(frames: frames))
     }
@@ -447,8 +458,11 @@ private struct GFFoldReader: ViewModifier {
                     let _ = hingeMoves
                     let folds = GFTabletop.folds(proxy)
                     let split = GFTabletopLayout.split(size: proxy.size, folds: folds).map {
-                        GFTabletopFrames(video: $0.video, panel: $0.panel, bottomInset: proxy.safeAreaInsets.bottom)
+                        GFTabletopFrames(video: $0.video, panel: $0.panel, topInset: proxy.safeAreaInsets.top,
+                                         bottomInset: proxy.safeAreaInsets.bottom)
                     }
+                    // a fold the player is not split round (as in a book, or too near an edge), for the live log
+                    let whole = split == nil ? GFTabletopLayout.foldWays(folds: folds, size: proxy.size) : nil
                     Color.clear
                         .onChange(of: split, initial: true) { _, value in
                             settling.task?.cancel()
@@ -458,6 +472,7 @@ private struct GFFoldReader: ViewModifier {
                             // its layout until the hinge stands still, as laying it all out again at every step can
                             // hold up the main thread, which draws the video too (GFTabletopLayout.foldSlack)
                             if let shown = frames, (value?.bottomInset ?? shown.bottomInset) == shown.bottomInset,
+                               (value?.topInset ?? shown.topInset) == shown.topInset,
                                GFTabletopLayout.waitsForStillHinge(shown: shown.split, read: value?.split,
                                                                    size: proxy.size) {
                                 if let value,
@@ -477,6 +492,11 @@ private struct GFFoldReader: ViewModifier {
                             }
                             frames = value
                             GFTabletop.log(told)
+                        }
+                        .onChange(of: whole, initial: true) { _, whole in
+                            guard whole != nil else { return }
+                            GFTabletop.log("not split: "
+                                + GFTabletop.describe(folds: folds, size: proxy.size, split: nil))
                         }
                         .onChange(of: !folds.isEmpty, initial: true) { _, open in
                             GFTabletop.shared.foldChanged(partlyOpen: open)
@@ -504,57 +524,6 @@ private struct GFFoldReader: ViewModifier {
     }
 }
 
-#if os(iOS)
-    extension View {
-        /// Tells Lume 3.6's portrait player whether the phone stands half folded (`GFTabletopLayout.standsUp`), so it
-        /// gives the video the whole screen, where `gfReadsFold` splits it. Goes on the container round the video and
-        /// the pane under it: beside a pane the video's own reader measures only the small picture at the top, which
-        /// the fold never crosses (build 164: the guide took the lower half, Georgs, 23 Dec).
-        func gfReadsStoodUp(into stoodUp: Binding<Bool>) -> some View {
-            modifier(GFStoodUpReader(stoodUp: stoodUp))
-        }
-    }
-
-    private struct GFStoodUpReader: ViewModifier {
-        @Binding var stoodUp: Bool
-        /// The hinge's status changed, so the fold is read again though the screen's size stays the same.
-        @State private var hingeMoves = 0
-        @State private var settling = GFFoldSettling()
-
-        func body(content: Content) -> some View {
-            content
-                .background {
-                    GeometryReader { proxy in
-                        let _ = hingeMoves
-                        let stands = GFTabletopLayout.standsUp(folds: GFTabletop.folds(proxy))
-                        Color.clear
-                            .onChange(of: stands, initial: true) { _, stands in
-                                settling.task?.cancel()
-                                settling.task = nil
-                                if stands {
-                                    stoodUp = true
-                                } else if stoodUp {
-                                    // the fold may go for a moment while the hinge moves: no guide flashing up then
-                                    settling.task = Task {
-                                        try? await Task.sleep(for: GFTabletop.settle)
-                                        guard !Task.isCancelled else { return }
-                                        stoodUp = false
-                                    }
-                                }
-                            }
-                            .onDisappear { settling.task?.cancel() }
-                    }
-                    .ignoresSafeArea()
-                }
-                .background {
-                    Color.clear
-                        .modifier(GFHingeMoves(count: $hingeMoves, tells: false))
-                        .allowsHitTesting(false)
-                }
-        }
-    }
-#endif
-
 /// The fold reader's wait for a still hinge.
 @MainActor
 private final class GFFoldSettling {
@@ -564,18 +533,14 @@ private final class GFFoldSettling {
 /// Counts the hinge's status changes and passes on its angle (iOS 27.1, builds with Xcode 27.1).
 private struct GFHingeMoves: ViewModifier {
     @Binding var count: Int
-    /// Whether this one passes on the angle and logs: the player's own reader does, the container's only counts.
-    var tells = true
 
     @ViewBuilder
     func body(content: Content) -> some View {
         #if os(iOS) && GF_FOLD_API
             if #available(iOS 27.1, *) {
                 content.onHingeChange { old, new in
-                    if tells {
-                        GFTabletop.shared.hingeMoved(degrees: new.hinge?.angle.degrees,
-                                                     partlyOpen: new.hinge?.status == .partiallyOpen)
-                    }
+                    GFTabletop.shared.hingeMoved(degrees: new.hinge?.angle.degrees,
+                                                 partlyOpen: new.hinge?.status == .partiallyOpen)
                     if old.hinge?.status != new.hinge?.status {
                         count &+= 1
                         // and again a moment later: iOS may report the fold region just after the hinge's status
@@ -586,7 +551,6 @@ private struct GFHingeMoves: ViewModifier {
                                 count &+= 1
                             }
                         }
-                        guard tells else { return }
                         let status = new.hinge.map { hinge -> String in
                             let state = hinge.status == .partiallyOpen ? "partly open"
                                 : hinge.status == .fullyOpen ? "fully open"

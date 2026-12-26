@@ -1,39 +1,79 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
-index ced4346..6ccff4f 100644
+index ced4346..9b3b39c 100644
 --- a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
-@@ -63,6 +63,9 @@ extension EnvironmentValues {
+@@ -57,12 +57,20 @@ extension EnvironmentValues {
+         let media: PlayableMedia
+         let onSelect: (PlayableMedia) -> Void
+         let isDismissing: Bool
++        /// Lume GF: the engine playing now, and whether it lays itself out around the fold (KSPlayer: the picture above
++        /// it, the controls and the reflection below); any other one goes above the fold whole.
++        let gfEngine: String
++        let gfSplitsItself: Bool
+         @ViewBuilder let video: Video
+ 
+         @Environment(\.scenePhase) private var scenePhase
          @State private var isEnabled = PlayerSettings.Playback.portraitCompanion
          @State private var fillsScreen = WindowFillsScreenProbe.keyWindowFillsScreen
          @State private var isExpanded = false
-+        /// Lume GF: an iPhone Duo stands half folded like a small laptop: the picture goes above the fold and the
-+        /// controls below it (GFTabletop), with no pane.
-+        @State private var gfStoodUp = false
++        /// Lume GF: an iPhone Duo stood up half folded like a small laptop: where the picture and the controls go
++        /// (GFTabletop), with no pane; nil when whole. Read here, round the whole player, and handed down: beside the
++        /// pane the engine's own view is only the small picture at the top, which the fold never crosses.
++        @State private var gfTabletop: GFTabletopFrames?
  
          private var isPad: Bool {
              UIDevice.current.userInterfaceIdiom == .pad
-@@ -70,7 +73,9 @@ extension EnvironmentValues {
+@@ -70,7 +78,10 @@ extension EnvironmentValues {
  
          var body: some View {
              GeometryReader { proxy in
 -                let available = companion(for: proxy.size)
-+                // Lume GF: the fold is read here too, so the first layout is right already
-+                let stoodUp = gfStoodUp || GFTabletopLayout.standsUp(folds: GFTabletop.folds(proxy))
++                // Lume GF: read in this pass too, so opened standing the pane never shows first
++                let stoodUp = gfTabletop != nil
++                    || GFTabletopLayout.split(size: proxy.size, folds: GFTabletop.folds(proxy)) != nil
 +                let available = companion(for: proxy.size, stoodUp: stoodUp)
                  let isPortrait = proxy.size.height > proxy.size.width
                  let companion = isExpanded ? .none : available
                  let isSplit = companion != .none
-@@ -107,6 +112,7 @@ extension EnvironmentValues {
+@@ -78,8 +89,10 @@ extension EnvironmentValues {
+                     video
+                         .frame(
+                             width: proxy.size.width,
+-                            height: isSplit ? proxy.size.width * 9 / 16 : proxy.size.height
++                            height: isSplit ? proxy.size.width * 9 / 16
++                                : gfAboveFold ?? proxy.size.height // Lume GF
+                         )
++                        .environment(\.gfTabletopFrames, gfTabletop) // Lume GF
+                         .environment(\.playerIsCompactFrame, isSplit)
+                         .environment(
+                             \.playerControlsMetrics,
+@@ -107,6 +120,10 @@ extension EnvironmentValues {
                      if fillsScreen != fills { fillsScreen = fills }
                  }
              }
-+            .gfReadsStoodUp(into: $gfStoodUp) // Lume GF
++            .gfReadsFold(into: $gfTabletop) // Lume GF
++            .onChange(of: gfFoldedPlayer) { _, player in
++                if let player { GFTabletop.log(player) }
++            }
              .onAppear { isEnabled = PlayerSettings.Playback.portraitCompanion }
              .onChange(of: scenePhase) { _, phase in
                  guard phase == .active else { return }
-@@ -115,12 +121,14 @@ extension EnvironmentValues {
+@@ -114,13 +131,27 @@ extension EnvironmentValues {
+             }
          }
  
++        /// Lume GF: how tall a player that doesn't split itself is above the fold, below the status bar's room.
++        private var gfAboveFold: CGFloat? {
++            guard !gfSplitsItself, let gfTabletop else { return nil }
++            return gfTabletop.video.maxY - gfTabletop.topInset
++        }
++
++        /// Lume GF: for the live log, what plays while the phone stands half folded.
++        private var gfFoldedPlayer: String? {
++            guard gfTabletop != nil else { return nil }
++            return "\(gfEngine) " + (gfSplitsItself ? "splits round the fold" : "goes above the fold whole")
++        }
++
          /// The companion the split layout would show without the expansion.
 -        private func companion(for size: CGSize) -> PlayerCompanionContent {
 +        /// Lume GF: none on an iPhone Duo stood up half folded, nor with Rotate to Landscape on, as its setting says
@@ -48,22 +88,37 @@ index ced4346..6ccff4f 100644
                  contentRef: media.contentRef,
                  isDismissing: isDismissing,
                  isExpanded: false
+diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
+index 1f3d506..cfcb068 100644
+--- a/Lume/Views/Player/FullScreenPlayerView.swift
++++ b/Lume/Views/Player/FullScreenPlayerView.swift
+@@ -245,6 +245,9 @@ struct FullScreenPlayerView: View {
+                     media: activeMedia,
+                     onSelect: switchMedia,
+                     isDismissing: isDismissing,
++                    // Lume GF: which player an iPhone Duo stood up half folded gets (GFTabletop)
++                    gfEngine: showsCastSurface ? "casting" : engine.rawValue,
++                    gfSplitsItself: engine == .ksPlayer && !showsCastSurface && displayMedia != nil,
+                     video: { playerView }
+                 )
+                 .environment(\.playerWillDismiss, willDismiss)
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index f41badf..8544485 100644
+index f41badf..f9d2e8f 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -83,6 +83,10 @@ struct KSPlayerEngineView: View {
+@@ -83,6 +83,11 @@ struct KSPlayerEngineView: View {
      /// Lume GF: whether the stream on the video surface has drawn a frame (its playhead moved). Until then the surface
      /// is covered (`gfUndrawnCover`).
      @State var gfDrawn = false
-+    /// Lume GF: an iPhone Duo stood up half folded: where the picture and the controls go (GFTabletop); nil when whole.
-+    @State var gfTabletop: GFTabletopFrames?
++    /// Lume GF: an iPhone Duo stood up half folded: where the picture and the controls go (GFTabletop), as the layout
++    /// round the player read it (PlayerPortraitContainer); nil when whole.
++    @Environment(\.gfTabletopFrames) var gfTabletop
 +    /// Lume GF: the split player's reflection of the picture (GFVideoReflection), kept out of this view's state.
 +    @State var gfReflection = GFReflection()
      /// True while the engine is preparing or (re)buffering, so the spinner shows
      /// both on first open and on a mid-stream stall.
      @State var isBuffering = true
-@@ -475,27 +479,43 @@ struct KSPlayerEngineView: View {
+@@ -475,27 +480,43 @@ struct KSPlayerEngineView: View {
                      }
                  }
                  .playerSurfaceIgnoresSafeArea()
@@ -109,7 +164,7 @@ index f41badf..8544485 100644
                          .transition(.opacity)
                  }
  
-@@ -505,9 +525,12 @@ struct KSPlayerEngineView: View {
+@@ -505,9 +526,11 @@ struct KSPlayerEngineView: View {
                          onRetry: { retryPlayback() },
                          onClose: { closePlayer() }
                      )
@@ -117,8 +172,7 @@ index f41badf..8544485 100644
                      .transition(.opacity)
                  }
              }
-+            .gfReadsFold(into: $gfTabletop) // Lume GF: an iPhone Duo stood up half folded (GFTabletop)
-+            .task(id: gfTabletop != nil) { await gfFollowReflection() }
++            .task(id: gfTabletop != nil) { await gfFollowReflection() } // Lume GF
              .subtitleSearch(isPresented: $isSearchingSubtitles, media: media, onPick: applyExternalSubtitle)
              .gfPlayerContentDark() // Lume GF: dark without switching the app (see GFPlayerAppearance)
              .onAppear {
