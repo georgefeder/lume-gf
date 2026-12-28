@@ -55,7 +55,7 @@ index e30d133..3e50251 100644
          return adoption.engineAttempt == engineAttempt && adoption.mediaID == activeMedia.id
      }
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 1f3d506..f23c300 100644
+index cfcb068..d713716 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -92,6 +92,11 @@ struct FullScreenPlayerView: View {
@@ -78,7 +78,7 @@ index 1f3d506..f23c300 100644
          guard hasFallbackEngine else { return recoverWithAnotherSource() }
          let failed = engine
          engineAttempt += 1
-@@ -416,17 +422,40 @@ struct FullScreenPlayerView: View {
+@@ -419,17 +425,40 @@ struct FullScreenPlayerView: View {
          case .pending: return nil
          case .notSourced: break
          }

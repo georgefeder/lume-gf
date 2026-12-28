@@ -113,10 +113,10 @@ index ed8acf7..66bd015 100644
              .padding(.horizontal, metrics.horizontalPadding)
              .padding(.top, metrics.topPadding)
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 8544485..635223c 100644
+index 2e6ecd5..8e815a7 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -506,6 +506,9 @@ struct KSPlayerEngineView: View {
+@@ -507,6 +507,9 @@ struct KSPlayerEngineView: View {
                  if isControlsVisible, hasStartedPlayback && !loadFailed || GFTabletop.demoFold {
                      controlsOverlay
                          .gfTabletopArea(gfTabletop?.panel, from: .bottom, bottomInset: gfTabletop?.bottomInset ?? 0)
@@ -126,7 +126,7 @@ index 8544485..635223c 100644
                          .transition(.opacity.animation(.easeInOut(duration: 0.2)))
                  }
  
-@@ -516,6 +519,13 @@ struct KSPlayerEngineView: View {
+@@ -517,6 +520,13 @@ struct KSPlayerEngineView: View {
                  if isBuffering {
                      PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
                          .gfTabletopArea(gfTabletop?.upperHalf, from: .top)
@@ -140,7 +140,7 @@ index 8544485..635223c 100644
                          .transition(.opacity)
                  }
  
-@@ -526,6 +536,7 @@ struct KSPlayerEngineView: View {
+@@ -527,6 +537,7 @@ struct KSPlayerEngineView: View {
                          onClose: { closePlayer() }
                      )
                      .gfTabletopArea(gfTabletop?.upperHalf, from: .top)

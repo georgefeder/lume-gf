@@ -376,10 +376,10 @@ index 9b2e62d..b9ed770 100644
  
      func syncAllCategories(for playlist: Playlist, playlistId: UUID, progress: SyncProgress? = nil, full _: Bool = false) async throws {
 diff --git a/Lume/Services/Sync/SyncFrequency.swift b/Lume/Services/Sync/SyncFrequency.swift
-index f2bf8e5..9762142 100644
+index 13246ec..ae6ffe8 100644
 --- a/Lume/Services/Sync/SyncFrequency.swift
 +++ b/Lume/Services/Sync/SyncFrequency.swift
-@@ -320,13 +320,14 @@ extension AutoSync {
+@@ -331,13 +331,14 @@ extension AutoSync {
          _ playlist: Playlist,
          container: ModelContainer,
          progress: SyncProgress? = nil,

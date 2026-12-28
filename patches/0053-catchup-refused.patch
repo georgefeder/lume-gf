@@ -12,7 +12,7 @@ index 953e431..919fa73 100644
  
      /// The detail screen that opened this stream offers other sources of the
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index b7cf57f..d163636 100644
+index 56ae071..24fc139 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -97,6 +97,10 @@ struct FullScreenPlayerView: View {
@@ -45,7 +45,7 @@ index b7cf57f..d163636 100644
          if gfTryAsTS() { return } // Lume GF
          guard hasFallbackEngine else { return recoverWithAnotherSource() }
          let failed = engine
-@@ -452,6 +459,30 @@ struct FullScreenPlayerView: View {
+@@ -455,6 +462,30 @@ struct FullScreenPlayerView: View {
          return true
      }
  
@@ -76,7 +76,7 @@ index b7cf57f..d163636 100644
      @ViewBuilder
      private var playerView: some View {
          if showsCastSurface {
-@@ -512,7 +543,7 @@ struct FullScreenPlayerView: View {
+@@ -515,7 +546,7 @@ struct FullScreenPlayerView: View {
                  media: media, clock: clock, mediaSwapper: mediaSwapper,
                  nextUpMedia: nextUpMedia, itemNeighbours: itemNeighbours, skipSegments: skipSegments,
                  reportsStartupFailure: reportsStartupFailure,
@@ -85,7 +85,7 @@ index b7cf57f..d163636 100644
                  onPlaybackFailed: fallBackToNextEngine,
                  onSelectMedia: switchMedia,
                  onCompleteCurrentItem: completeActiveEpisode, onRemoteAdvance: remoteAdvanceHandler, coordinator: adoptedKSCoordinator ?? .init(), isAdoptedSession: adoptedKSCoordinator != nil
-@@ -520,7 +551,7 @@ struct FullScreenPlayerView: View {
+@@ -523,7 +554,7 @@ struct FullScreenPlayerView: View {
              // Lume GF: each jump in a catch-up programme opens in a fresh player, the way the programme's first open
              // does, rather than swapping the address inside the running one: that swap's open was dropped within
              // 0.15 s and never came back (Georgs, 18 Nov: a frozen frame, then Play only spun; GFCatchupSeek)

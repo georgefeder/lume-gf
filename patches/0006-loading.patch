@@ -34,13 +34,13 @@ index 04f04be..5ae8565 100644
 +    }
  }
 diff --git a/Lume/Services/Sync/EPGSyncManager.swift b/Lume/Services/Sync/EPGSyncManager.swift
-index 84b8d60..b401709 100644
+index bb799c9..52daa64 100644
 --- a/Lume/Services/Sync/EPGSyncManager.swift
 +++ b/Lume/Services/Sync/EPGSyncManager.swift
-@@ -82,6 +82,9 @@ actor EPGSyncManager {
-             return false
+@@ -92,6 +92,9 @@ actor EPGSyncManager {
          }
  
+         refresher.beforeImport = beforeIngest // Lume GF: awaited between each file's download and its import
 +        refresher.allChannelIDs = knownChannelIDs // Lume GF: old programmes of channels outside it are orphans
 +        // Lume GF: a stale guide's programmes on now show before the rest of its file is in
 +        refresher.onNowReady = { Task { @MainActor in EPGSyncService.shared.guideNowReady() } }
@@ -48,12 +48,12 @@ index 84b8d60..b401709 100644
          // on top of the stored guide, so a failed or cut-off download never empties it); a Stalker portal's guide
          // (Lume 3.3) is read after every file as Lume does, deleting only what it no longer lists on its channels.
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index f259eea..ac2097a 100644
+index cb4605d..60b4fab 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
-@@ -77,6 +77,9 @@ final class EPGSyncService {
-     static let shared = EPGSyncService()
- 
+@@ -79,6 +79,9 @@ final class EPGSyncService {
+     /// Whether a refresh is running. One that waits for the player before it
+     /// starts isn't yet; one that waits before it writes is.
      private(set) var isSyncing = false
 +    /// Lume GF: bumped when a stale guide's programmes on now are in, ahead of the rest of the file (GuideRefresher).
 +    /// The guide screens reload on it as on `isSyncing`.
@@ -61,7 +61,7 @@ index f259eea..ac2097a 100644
  
      private var container: ModelContainer?
      private var task: Task<Void, Never>?
-@@ -106,9 +109,44 @@ final class EPGSyncService {
+@@ -132,9 +135,44 @@ final class EPGSyncService {
      /// the EPG frequency setting — and never alongside a pending playlist sync
      /// (see `EPGRefreshGate`). A deferred refresh runs once the sync is done.
      func syncIfDue() {
@@ -109,7 +109,7 @@ index f259eea..ac2097a 100644
      }
  
      /// The Sports Hub matches fixtures against programme sub-titles; a guide
-@@ -173,10 +211,11 @@ final class EPGSyncService {
+@@ -199,10 +237,11 @@ final class EPGSyncService {
  
      private func runOwedRefresh() {
          // `container` first: taking the debt before `configure` would drop it.

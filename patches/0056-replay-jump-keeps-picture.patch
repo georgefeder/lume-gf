@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index d163636..13326d1 100644
+index 24fc139..c2ca128 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
 @@ -97,8 +97,8 @@ struct FullScreenPlayerView: View {
@@ -13,7 +13,7 @@ index d163636..13326d1 100644
      @State var gfCatchupWaiting: String?
      @State var gfCatchupRetryTick = 0
  
-@@ -460,10 +460,15 @@ struct FullScreenPlayerView: View {
+@@ -463,10 +463,15 @@ struct FullScreenPlayerView: View {
      }
  
      /// Lume GF: a catch-up programme the archive refused (the provider's 458, "not ready": a programme just ended, or
@@ -32,7 +32,7 @@ index d163636..13326d1 100644
      }
  
      private func gfRetryCatchup() -> Bool {
-@@ -472,11 +477,13 @@ struct FullScreenPlayerView: View {
+@@ -475,11 +480,13 @@ struct FullScreenPlayerView: View {
          // the refused player stays up, reporting rather than reconnecting, until the fresh one replaces it
          guard gfCatchupWaiting != id else { return true }
          gfCatchupWaiting = id
@@ -111,10 +111,10 @@ index 83010f2..f3a658b 100644
          zapFrameToken &+= 1
          let token = zapFrameToken
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 06e33c8..8090616 100644
+index e3f9d06..36d8c58 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -502,7 +502,7 @@ struct KSPlayerEngineView: View {
+@@ -503,7 +503,7 @@ struct KSPlayerEngineView: View {
                  // paused behind its Play button.
                  // Lume GF: below the fold they go after a while too, leaving the reflection; a tap there brings them
                  // back (Georgs, 24 Oct). The demo's fold shows them though its made-up channel never plays.
@@ -123,7 +123,7 @@ index 06e33c8..8090616 100644
                      controlsOverlay
                          .gfTabletopArea(gfTabletop?.panel, from: .bottom, bottomInset: gfTabletop?.bottomInset ?? 0)
                          // Lume GF: across the whole width beside the iPhone Duo front screen's side column, as the
-@@ -516,14 +516,14 @@ struct KSPlayerEngineView: View {
+@@ -517,14 +517,14 @@ struct KSPlayerEngineView: View {
                      .gfTabletopArea(gfToPicturesFoot, from: .top)
  
                  if isBuffering {

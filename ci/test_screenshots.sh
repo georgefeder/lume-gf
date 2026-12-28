@@ -5,7 +5,9 @@ CI=$(cd "$(dirname "$0")" && pwd); T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; fail
 ok() { echo "ok   $1"; }; no() { echo "FAIL $1"; fails=$((fails + 1)); }
 mkdir -p "$T/bin" "$T/Lume/Lume.xcodeproj"; LOG="$T/log"; : > "$LOG"; DEAD="$T/dead"; FLASH="$T/flash"
 STUCK="$T/stuck"; STUCK_ONCE="$T/stuck-once"  # the simulator's recorder never finishing its file (always, or once)
-export LOG DEAD FLASH STUCK STUCK_ONCE
+JAM="$T/jam"  # the recording a stopped recorder left open in the simulator: refuses every later one until a restart
+HANG="$T/hang"  # a simulator that never finishes starting (once)
+export LOG DEAD FLASH STUCK STUCK_ONCE JAM HANG
 cat > "$T/bin/xcodebuild" <<'EOF'
 #!/bin/sh
 echo "xcodebuild $*" >> "$LOG"
@@ -25,10 +27,14 @@ if [ "$1 $2 $3" = "simctl list devices" ]; then
   echo '{"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-0":[{"name":"iPhone 17","udid":"IPHONE-1"}],'
   echo '"com.apple.CoreSimulator.SimRuntime.tvOS-26-0":[{"name":"Apple TV 4K (3rd generation)","udid":"TV-1"}]}}'
 fi
+[ "$1 $2" = "simctl shutdown" ] && rm -f "$JAM"
+[ "$1 $2 $#" = "simctl ui 4" ] && echo light
+[ "$1 $2" = "simctl bootstatus" ] && [ -e "$HANG" ] && rm -f "$HANG" && exec sleep 100
 if [ "$1 $2 $4" = "simctl io recordVideo" ]; then
   for a; do f="$a"; done
+  if [ -e "$JAM" ]; then echo "A recording is already in progress" >&2; exit 1; fi
   if [ -e "$STUCK" ] || { [ -e "$STUCK_ONCE" ] && rm -f "$STUCK_ONCE"; }; then
-    : > "$f"; trap '' INT; i=0; while [ "$i" -lt 120 ]; do sleep 1; i=$((i + 1)); done; exit 0
+    touch "$JAM"; : > "$f"; trap '' INT; i=0; while [ "$i" -lt 120 ]; do sleep 1; i=$((i + 1)); done; exit 0
   fi
   echo film > "$f"; exit 0
 fi
@@ -123,17 +129,25 @@ rm -f "$FLASH"
 # hours): the film is taken once more; twice empty fails the job after every picture, so no flash check is skipped
 shots() {  # $1 = output dir; runs screenshots.sh, gives up after 60 s; prints its output, exit code in $1.rc
   rm -f "$1.rc"
-  ( PATH="$T/bin:$PATH" GF_SHOT_WAIT=0 GF_BOOT_SETTLE=0 GF_FILM_SECONDS=0 GF_REC_GRACE=1 GF_REC_PAUSE=0 GF_DERIVED_DATA="$T/dd" \
+  ( PATH="$T/bin:$PATH" GF_SHOT_WAIT=0 GF_BOOT_SETTLE=0 GF_FILM_SECONDS=0 GF_REC_GRACE=1 GF_REC_PAUSE=0 GF_REBOOT_SETTLE=0 GF_BOOT_LIMIT=2 \
+      GF_DERIVED_DATA="$T/dd" \
       sh "$CI/screenshots.sh" "$T/Lume" "$1" > "$1.txt" 2>&1; echo $? > "$1.rc" ) > /dev/null 2>&1 &
   i=0; while [ ! -e "$1.rc" ] && [ "$i" -lt 60 ]; do sleep 1; i=$((i + 1)); done
   cat "$1.txt" 2>/dev/null
 }
-touch "$STUCK_ONCE"; out=$(shots "$T/out4")
+: > "$LOG"; touch "$STUCK_ONCE"; out=$(shots "$T/out4")
 if [ ! -e "$T/out4.rc" ]; then no "a recorder that never finishes holds the job"
 else
   [ "$(cat "$T/out4.rc")" -eq 0 ] && ok "a recorder stuck once: the film is taken again" || no "stuck once ($out)"
   printf '%s' "$out" | grep -q "film-iphone-open-light: the simulator's recorder gave no film (try 1)" \
     && [ -f "$T/out4/film-iphone-open-light/luma.csv" ] && ok "the second take is checked" || no "second take ($out)"
+  # the stopped recorder's recording stays open in the simulator ("A recording is already in progress", every later
+  # try and film of run 52237465184 lost to it): the simulator restarts before the next take, in the same look
+  printf '%s' "$out" | grep -q "(try 2)" && no "the second take met the first one's jam ($out)" \
+    || ok "the simulator restarts after a stuck recorder"
+  sed -n '/simctl shutdown IPHONE-1/,$p' "$LOG" | grep -m 3 -E "simctl (boot|bootstatus|ui IPHONE-1 appearance light|io)" \
+    | tr '\n' ' ' | grep -q "simctl boot IPHONE-1 .*bootstatus IPHONE-1 -b .*appearance light" \
+    && ok "it comes back up in light mode before the next take" || no "restart order"
 fi
 touch "$STUCK"; out=$(shots "$T/out5"); rm -f "$STUCK"
 if [ ! -e "$T/out5.rc" ]; then no "a recorder that never finishes holds the job (twice)"
@@ -142,6 +156,11 @@ else
     && ok "a recorder that gives no film twice fails the job" || no "no film twice ($out)"
   [ -f "$T/out5/tv-list.png" ] && ok "every picture is still taken without a film" || no "pictures missing without a film"
 fi
+# a simulator that hangs while starting (an hour of run 52237465184, second try) is started again
+touch "$HANG"; out=$(shots "$T/out6")
+[ -e "$T/out6.rc" ] && [ "$(cat "$T/out6.rc")" -eq 0 ] && [ -f "$T/out6/tv-list.png" ] \
+  && printf '%s' "$out" | grep -q "booting it again" && ok "a simulator that hangs while starting is started again" \
+  || no "a hanging start ($out)"
 touch "$DEAD"; : > "$LOG"
 out=$(HOME="$T/home" PATH="$T/bin:$PATH" GF_SHOT_WAIT=0 GF_BOOT_SETTLE=0 GF_FILM_SECONDS=0 GF_DERIVED_DATA="$T/dd" \
   sh "$CI/screenshots.sh" "$T/Lume" "$T/out2" 2>&1)

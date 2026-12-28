@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/SearchView.swift b/Lume/Views/SearchView.swift
-index 79173f2..c7bc8a5 100644
+index f4cb0d9..f0343f3 100644
 --- a/Lume/Views/SearchView.swift
 +++ b/Lume/Views/SearchView.swift
 @@ -37,8 +37,11 @@ struct SearchView: View {
@@ -91,7 +91,7 @@ index 79173f2..c7bc8a5 100644
              .navigationDestination(for: Movie.self) { movie in
                  MovieDetailView(movie: movie, animationNamespace: animationNamespace)
                  #if os(iOS)
-@@ -210,6 +188,55 @@ struct SearchView: View {
+@@ -211,6 +189,55 @@ struct SearchView: View {
          return playlists.owner(ofContentID: result.contentID)?.name
      }
  
@@ -147,7 +147,7 @@ index 79173f2..c7bc8a5 100644
      private func playChannel(_ stream: LiveStream) {
          // Cross-playlist search surfaces channels the active playlist can't
          // stream: a live URL is built from its playlist's server, credentials
-@@ -243,13 +270,9 @@ struct SearchView: View {
+@@ -244,13 +271,9 @@ struct SearchView: View {
              return
          }
  
@@ -161,7 +161,7 @@ index 79173f2..c7bc8a5 100644
  
          // A Stalker portal's movies/series aren't synced locally, so they can
          // only be found through the portal's own search API — asked of every
-@@ -257,18 +280,13 @@ struct SearchView: View {
+@@ -258,18 +281,13 @@ struct SearchView: View {
          // *is* synced) and every other source type use the local predicate
          // search. Cross-playlist search still runs the local pass too, so other
          // playlists' synced content is included.
@@ -183,7 +183,7 @@ index 79173f2..c7bc8a5 100644
  
          let assembled = assembleResults(portal: portal, localHits: localHits, scope: searched)
          groupStates = groupDuplicateTitles ? TitleGroupStates(results: assembled, in: modelContext) : .empty
-@@ -516,7 +534,12 @@ private struct SearchFieldModifier: ViewModifier {
+@@ -517,7 +535,12 @@ private struct SearchFieldModifier: ViewModifier {
      /// The search field's latest text. A class, and deliberately not
      /// observable: writing it must not schedule a view update of its own.
      private final class FieldText {

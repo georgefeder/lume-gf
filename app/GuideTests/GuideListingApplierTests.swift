@@ -154,6 +154,28 @@ struct GuideListingApplierTests {
         #expect(again.updated == 1 && again.inserted == 0 && again.claimedChannels == ["ch0"])
     }
 
+    /// A new context takes over every 2,000 programmes, so what one wrote has to be found by the next.
+    @Test func `an import that changes contexts on the way ends the same`() throws {
+        let container = try makeTestContainer()
+        var applier = GuideListingApplier(container: container)
+        applier.contextRows = 2000
+        let programmes = (0 ..< 1000).flatMap { hourly("ch\($0)", from: now, count: 7) }
+        let channels = Set((0 ..< 1000).map { "ch\($0)" })
+        let file = try writeGuideFile(programmes) // 7,000
+        let first = applier.applyChanges(fileURL: file, claimableChannels: channels, removed: [],
+                                         shouldStop: { false })
+        #expect(first.completed && first.inserted == 7000 && first.updated == 0)
+        // read again it changes nothing, and with one title new only that one
+        var changed = programmes
+        changed[6999].title = "Changed"
+        let again = applier.applyChanges(fileURL: try writeGuideFile(changed), claimableChannels: channels,
+                                         removed: [GuideDiffPlanner.id(channelId: "ch0", start: now)],
+                                         shouldStop: { false })
+        #expect(again.completed && again.inserted == 0 && again.updated == 1 && again.deleted == 1)
+        let titles = try rows(container).map(\.title)
+        #expect(titles.count == 6999 && titles.count(where: { $0 == "Changed" }) == 1)
+    }
+
     @Test func `the stored guide is read whole in small pages`() throws {
         let container = try makeTestContainer()
         _ = apply(try writeGuideFile(hourly("c1", from: now, count: 5)), container, GuideStoredIndex(rows: [:]))

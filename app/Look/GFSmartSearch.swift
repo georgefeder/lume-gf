@@ -88,6 +88,7 @@ nonisolated final class GFSearchCatalog: @unchecked Sendable {
 
     // MARK: - Building
 
+    /// The big tables a page at a time (Lume 3.7's PagedRead): one context for a whole table keeps all of it in memory.
     private static func build(_ shelf: Shelf, key: String, container: ModelContainer, playlists: [String],
                               now: Date) -> Built {
         let started = Date()
@@ -114,33 +115,29 @@ nonisolated final class GFSearchCatalog: @unchecked Sendable {
                 guard let row = split(category.id) else { continue }
                 builder.add(.category, key: row.key, group: row.group, name: category.name)
             }
-            var streams = FetchDescriptor<LiveStream>()
-            streams.propertiesToFetch = [\.id, \.name, \.categoryId, \.isHidden]
-            try? context.enumerate(streams, batchSize: 2000) { stream in
+            try? PagedRead.forEach(in: container, id: \LiveStream.id, reading: [\.name, \.categoryId, \.isHidden],
+                                   where: { cursor in #Predicate { $0.id > cursor } }) { stream in
                 guard let row = split(stream.id) else { return }
                 builder.add(.channel, key: row.key, group: row.group, name: stream.name)
                 if let category = stream.categoryId, !stream.isHidden { counts[category, default: 0] += 1 }
             }
         case .guide:
-            var listings = FetchDescriptor<EPGListing>(predicate: #Predicate { $0.end > now })
-            listings.propertiesToFetch = [\.title, \.subtitle, \.category]
             var seen = Set<String>()
-            try? context.enumerate(listings, batchSize: 5000) { listing in
+            try? PagedRead.forEach(in: container, id: \EPGListing.id, reading: [\.title, \.subtitle, \.category],
+                                   where: { cursor in #Predicate { $0.id > cursor && $0.end > now } }) { listing in
                 let key = GFSmartSearch.programmeKey(title: listing.title, subtitle: listing.subtitle)
                 guard seen.insert(key).inserted else { return }
                 let extra = [listing.subtitle, listing.category].compactMap(\.self).joined(separator: " ")
                 builder.add(.programme, key: key, name: listing.title, extra: extra)
             }
         case .library:
-            var films = FetchDescriptor<Movie>()
-            films.propertiesToFetch = [\.id, \.name]
-            try? context.enumerate(films, batchSize: 5000) { film in
+            try? PagedRead.forEach(in: container, id: \Movie.id, reading: [\.name],
+                                   where: { cursor in #Predicate { $0.id > cursor } }) { film in
                 guard let row = split(film.id) else { return }
                 builder.add(.film, key: row.key, group: row.group, name: film.name)
             }
-            var series = FetchDescriptor<Series>()
-            series.propertiesToFetch = [\.id, \.name]
-            try? context.enumerate(series, batchSize: 5000) { show in
+            try? PagedRead.forEach(in: container, id: \Series.id, reading: [\.name],
+                                   where: { cursor in #Predicate { $0.id > cursor } }) { show in
                 guard let row = split(show.id) else { return }
                 builder.add(.series, key: row.key, group: row.group, name: show.name)
             }

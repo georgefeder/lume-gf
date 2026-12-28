@@ -99,19 +99,22 @@ index 2a4c0c0..f4a9e4d 100644
          currentText = ""
          if elementName == "programme" {
 diff --git a/Lume/Services/Sync/EPGSyncManager.swift b/Lume/Services/Sync/EPGSyncManager.swift
-index 25ddf16..84b8d60 100644
+index 14563f7..bb799c9 100644
 --- a/Lume/Services/Sync/EPGSyncManager.swift
 +++ b/Lume/Services/Sync/EPGSyncManager.swift
-@@ -65,63 +65,51 @@ actor EPGSyncManager {
-     /// - Parameter userAgents: each playlist's custom User-Agent, by playlist
-     ///   id; a source linked to one downloads with it.
+@@ -71,9 +71,10 @@ actor EPGSyncManager {
+     ///   close there.
      @discardableResult
--    func syncAllSources(lockedPlaylistIDs: Set<UUID> = [], userAgents: [UUID: String] = [:]) async -> Bool {
-+    func syncAllSources(force: Bool = false, lockedPlaylistIDs: Set<UUID> = [],
-+                        userAgents: [UUID: String] = [:]) async -> Bool {
+     func syncAllSources(
++        force: Bool = false,
+         lockedPlaylistIDs: Set<UUID> = [],
+         userAgents: [UUID: String] = [:],
+-        beforeIngest: @Sendable () async -> Void = {}
++        beforeIngest: @escaping @Sendable () async -> Void = {}
+     ) async -> Bool {
          let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
          guard !sources.isEmpty else {
-             Logger.database.info("No enabled EPG sources, skipping EPG sync")
+@@ -81,51 +82,46 @@ actor EPGSyncManager {
              return false
          }
  
@@ -128,12 +131,7 @@ index 25ddf16..84b8d60 100644
 -        // is cancelled mid-transfer (routine: a content sync cancels a
 -        // background guide refresh) writes nothing, and which sources failed is
 -        // known before anything is deleted.
--        var downloads: [Download] = []
--        for source in sources {
--            if let download = await download(source) {
--                downloads.append(download)
--            }
--        }
+-        let downloads = await downloads(of: sources, beforeIngest: beforeIngest)
 -        defer { removeTempFiles(downloads) }
 -        guard !downloads.isEmpty, !Task.isCancelled else {
 -            for download in downloads {
@@ -142,6 +140,7 @@ index 25ddf16..84b8d60 100644
 -            return false
 -        }
 -
++        refresher.beforeImport = beforeIngest // Lume GF: awaited between each file's download and its import
 +        // Lume GF: an XMLTV source goes through GuideRefresher (asked only-if-changed, applied as only-what-changed
 +        // on top of the stored guide, so a failed or cut-off download never empties it); a Stalker portal's guide
 +        // (Lume 3.3) is read after every file as Lume does, deleting only what it no longer lists on its channels.
@@ -159,6 +158,8 @@ index 25ddf16..84b8d60 100644
 +                result = await sync(sourceID: source.id, url: source.url, userAgent: source.userAgent,
 +                                    knownChannelIDs: unclaimedChannelIDs, refresher: refresher, force: force)
 +            } else {
++                await beforeIngest()
++                guard !Task.isCancelled else { return anySucceeded }
 +                guard let download = await download(source) else {
 +                    refresher.recordPortalFailed(sourceID: source.id) // Lume GF: so it doesn't stay due
 +                    continue
@@ -192,7 +193,7 @@ index 25ddf16..84b8d60 100644
          return anySucceeded
      }
  
-@@ -141,6 +129,45 @@ actor EPGSyncManager {
+@@ -145,6 +141,45 @@ actor EPGSyncManager {
          let payload: EPGPayload
      }
  
@@ -239,19 +240,31 @@ index 25ddf16..84b8d60 100644
          for download in downloads {
              if case let .file(fileURL, isRemote: true) = download.payload {
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index ce91a5e..f259eea 100644
+index b833fb3..cb4605d 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
-@@ -99,7 +99,7 @@ final class EPGSyncService {
-     /// Manual trigger (settings "Sync Now"): refreshes now regardless of the
-     /// schedule or any in-flight content sync.
-     func syncNow() {
+@@ -97,8 +97,10 @@ final class EPGSyncService {
+     @ObservationIgnored private let isPlayerOpen: @MainActor () -> Bool
+     @ObservationIgnored private let playerPoll: Duration
+ 
++    // Lume GF: "open" is a video playing, not a player on screen: a stopped one left open would hold back the
++    // refreshes iOS wakes the app for, and picture in picture plays with none on screen.
+     init(
+-        isPlayerOpen: @escaping @MainActor () -> Bool = { ScreenOccupancy.shared.playerCoversBrowseRoot },
++        isPlayerOpen: @escaping @MainActor () -> Bool = { ContentIndexingService.shared.isPlaybackActive },
+         playerPoll: Duration = .seconds(5)
+     ) {
+         self.isPlayerOpen = isPlayerOpen
+@@ -123,7 +125,7 @@ final class EPGSyncService {
+             isSyncing = true
+             return
+         }
 -        kick()
 +        kick(force: true)
      }
  
      /// Background trigger (launch): refreshes only if the guide is stale per
-@@ -107,7 +107,8 @@ final class EPGSyncService {
+@@ -131,7 +133,8 @@ final class EPGSyncService {
      /// (see `EPGRefreshGate`). A deferred refresh runs once the sync is done.
      func syncIfDue() {
          guard isDue, gate.request() else { return }
@@ -261,7 +274,7 @@ index ce91a5e..f259eea 100644
      }
  
      /// The Sports Hub matches fixtures against programme sub-titles; a guide
-@@ -129,6 +130,20 @@ final class EPGSyncService {
+@@ -153,6 +156,20 @@ final class EPGSyncService {
  
      private var didRefreshForSubtitles = false
  
@@ -282,7 +295,7 @@ index ce91a5e..f259eea 100644
      // MARK: - Content sync reports
  
      /// `MainTabView`'s auto-sync queue went from empty to busy or back.
-@@ -159,7 +174,9 @@ final class EPGSyncService {
+@@ -183,7 +200,9 @@ final class EPGSyncService {
      private func runOwedRefresh() {
          // `container` first: taking the debt before `configure` would drop it.
          guard container != nil, task == nil, gate.takeOwedRefresh() else { return }
@@ -293,7 +306,7 @@ index ce91a5e..f259eea 100644
      }
  
      private var isDue: Bool {
-@@ -167,9 +184,8 @@ final class EPGSyncService {
+@@ -191,9 +210,8 @@ final class EPGSyncService {
          // regardless of the frequency, so existing users back-fill the new
          // columns on their next launch.
          if EPGSyncSchedule.schemaVersion < SyncFrequency.epgCurrentSchemaVersion { return true }
@@ -305,26 +318,25 @@ index ce91a5e..f259eea 100644
      }
  
      /// Cheap probe for whether any ingested listing carries a `<sub-title>` — the
-@@ -193,7 +209,7 @@ final class EPGSyncService {
-         return found
+@@ -243,7 +261,7 @@ final class EPGSyncService {
+         }
      }
  
 -    private func kick(background: Bool = false) {
 +    private func kick(background: Bool = false, force: Bool = false) {
          guard let container, task == nil else { return }
-         isSyncing = true
          isBackgroundRefresh = background
-@@ -211,7 +227,8 @@ final class EPGSyncService {
-         // lockstep with a frozen main thread right after a playlist sync.
-         task = Task(priority: .utility) {
-             let succeeded = await BackgroundActivity.perform("Guide refresh") {
--                await manager.syncAllSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
-+                await manager.syncAllSources(force: force, lockedPlaylistIDs: lockedPlaylistIDs,
-+                                             userAgents: userAgents)
+         // Stays true if the player opens later on: the screens under it
+@@ -263,7 +281,7 @@ final class EPGSyncService {
+             var succeeded = false
+             if !Task.isCancelled {
+                 isSyncing = true
+-                succeeded = await refresh(container)
++                succeeded = await refresh(container, force: force)
              }
              if succeeded {
-                 EPGSyncSchedule.lastSyncDate = Date()
-@@ -220,6 +237,7 @@ final class EPGSyncService {
+                 EPGSyncSchedule.lastSyncDate = startedAt
+@@ -274,13 +292,14 @@ final class EPGSyncService {
              isSyncing = false
              task = nil
              Logger.database.info("EPG refresh finished (success: \(succeeded))")
@@ -332,6 +344,22 @@ index ce91a5e..f259eea 100644
              // A refresh cancelled for a content sync may wind down after that
              // sync already finished and found this task still set.
              runOwedRefresh()
+         }
+     }
+ 
+-    private func refresh(_ container: ModelContainer) async -> Bool {
++    private func refresh(_ container: ModelContainer, force: Bool) async -> Bool {
+         let playlists = (try? ModelContext(container).fetch(FetchDescriptor<Playlist>())) ?? []
+         let lockedPlaylistIDs = Set(playlists.filter { playlists.isLocked($0) }.map(\.id))
+         let userAgents = Dictionary(
+@@ -290,6 +309,7 @@ final class EPGSyncService {
+         let manager = EPGSyncManager(modelContainer: container)
+         return await BackgroundActivity.perform("Guide refresh") {
+             await manager.syncAllSources(
++                force: force,
+                 lockedPlaylistIDs: lockedPlaylistIDs,
+                 userAgents: userAgents,
+                 beforeIngest: { await self.waitForPlayer() }
 diff --git a/Lume/Views/Settings/EPGSettingsView.swift b/Lume/Views/Settings/EPGSettingsView.swift
 index 430443b..ffdfbd7 100644
 --- a/Lume/Views/Settings/EPGSettingsView.swift
@@ -403,4 +431,33 @@ index 430443b..ffdfbd7 100644
 +                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
              }
          }
+ 
+diff --git a/LumeTests/Services/EPGRefreshTests.swift b/LumeTests/Services/EPGRefreshTests.swift
+index 4310628..3a2bf29 100644
+--- a/LumeTests/Services/EPGRefreshTests.swift
++++ b/LumeTests/Services/EPGRefreshTests.swift
+@@ -49,7 +49,10 @@ struct EPGRefreshTests {
+         return try ModelContext(container).fetch(descriptor).map(\.title)
+     }
+ 
+-    @Test func `refresh replaces the schedule and drops programmes that left it`() async throws {
++    // Lume GF: a channel a file stops carrying keeps its programmes until they are over (GuideRefresher), so a cut-off
++    // file never empties a channel; the rest of what this checks is in GuideListingApplierTests.
++    @Test(.disabled("Lume GF keeps a channel its guide file stops carrying"))
++    func `refresh replaces the schedule and drops programmes that left it`() async throws {
+         let guide = Self.makeGuideFile()
+         defer { try? FileManager.default.removeItem(at: guide) }
+ 
+diff --git a/LumeTests/Services/EPGSyncServiceTests.swift b/LumeTests/Services/EPGSyncServiceTests.swift
+index 6e0c8e7..b226f1d 100644
+--- a/LumeTests/Services/EPGSyncServiceTests.swift
++++ b/LumeTests/Services/EPGSyncServiceTests.swift
+@@ -35,6 +35,8 @@ extension EPGSyncScheduleTests {
+         init(lastSyncDate: Date? = Date(timeIntervalSince1970: 1_700_000_000), isPlayerOpen: Bool) throws {
+             EPGSyncSchedule.lastSyncDate = lastSyncDate
+             EPGSyncSchedule.isRefreshHeldBack = false
++            // Lume GF: due by the guide's version (its schedule follows the guide server, not `lastSyncDate`)
++            EPGSyncSchedule.schemaVersion = 0
+             self.isPlayerOpen = isPlayerOpen
+             container = try makeTestContainer()
  

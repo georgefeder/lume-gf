@@ -160,6 +160,36 @@ struct GuideRefresherTests {
         #expect(states.state(for: id).lastCheck == now && states.state(for: id).lastError == nil)
     }
 
+    @Test func `the import waits between the download and the first write`() async throws {
+        let (container, states, refresher) = try setUp()
+        let (url, path) = guideTestURL(), id = UUID()
+        GuideStubProtocol.answer(path, .init(status: 200, headers: ["ETag": "\"a\""], body: try guide(3)))
+        let waited = NowReadyCount()
+        refresher.beforeImport = {
+            let stored = (try? ModelContext(container).fetchCount(FetchDescriptor<EPGListing>())) ?? -1
+            if GuideStubProtocol.lastRequest(path) != nil, stored == 0 { waited.bump() }
+        }
+        _ = try await refresher.refresh(sourceID: id, url: url, knownChannelIDs: ["c1"], force: false)
+        #expect(waited.value == 1)
+        #expect(try count(container) == 3)
+        // an unchanged guide has nothing to write, so nothing waits
+        GuideStubProtocol.answer(path, .init(status: 304))
+        _ = try await refresher.refresh(sourceID: id, url: url, knownChannelIDs: ["c1"], force: false)
+        #expect(waited.value == 1 && states.state(for: id).lastError == nil)
+    }
+
+    @Test func `a refresh stopped while it waits writes nothing and is no failure`() async throws {
+        let (container, states, refresher) = try setUp()
+        let (url, path) = guideTestURL(), id = UUID()
+        GuideStubProtocol.answer(path, .init(status: 200, headers: ["ETag": "\"a\""], body: try guide(3)))
+        refresher.beforeImport = { cancelCurrentTask() }
+        let known: Set<String> = ["c1"]
+        let refresh = Task { try await refresher.refresh(sourceID: id, url: url, knownChannelIDs: known, force: false) }
+        await #expect(throws: CancellationError.self) { _ = try await refresh.value }
+        #expect(try count(container) == 0)
+        #expect(states.state(for: id).etag == nil && states.state(for: id).lastError == nil)
+    }
+
     @Test func `new channels download the guide in full and import it`() async throws {
         let (container, _, refresher) = try setUp()
         let (url, path) = guideTestURL(), id = UUID()
@@ -175,7 +205,12 @@ struct GuideRefresherTests {
     }
 }
 
-/// Counts `GuideRefresher.onNowReady` calls (made from the refresh's own thread).
+/// As when iOS ends a background wake. (A plain function: in async code the compiler picks the async variant.)
+private nonisolated func cancelCurrentTask() {
+    withUnsafeCurrentTask { $0?.cancel() }
+}
+
+/// Counts calls made from the refresh's own thread (`GuideRefresher.onNowReady`, `beforeImport`).
 private nonisolated final class NowReadyCount: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
