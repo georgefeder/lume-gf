@@ -1,9 +1,38 @@
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index 3feef60..1bfecf3 100644
+index 3feef60..f61b6a5 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
-@@ -149,18 +149,18 @@ final class EPGSyncService {
-         kick(background: true, force: schemaBump)
+@@ -82,6 +82,10 @@ final class EPGSyncService {
+     /// Lume GF: bumped when a stale guide's programmes on now are in, ahead of the rest of the file (GuideRefresher).
+     /// The guide screens reload on it as on `isSyncing`.
+     private(set) var gfNowReady = 0
++    /// Lume GF: whether another refresh comes after this one (tests).
++    var isRefreshOwed: Bool {
++        gate.isRefreshOwed
++    }
+ 
+     private var container: ModelContainer?
+     private var task: Task<Void, Never>?
+@@ -135,32 +139,30 @@ final class EPGSyncService {
+     /// the EPG frequency setting — and never alongside a pending playlist sync
+     /// (see `EPGRefreshGate`). A deferred refresh runs once the sync is done.
+     func syncIfDue() {
+-        guard isDue else { return }
++        // Lume GF: one running already is the refresh asked for; asking the gate would forget another one owed after it
++        // (a playlist sync that ended meanwhile, with new channels)
++        guard task == nil, isDue else { return }
+         // Lume GF: never while video plays (its saves hitch the player, as the indexer's do); owed until it stops
+         if ContentIndexingService.shared.isPlaybackActive {
+             gate.owe()
+             return
+         }
+         guard gate.request() else { return }
+-        // Lume GF: a guide-schema bump downloads and imports in full (an "unchanged" answer, or the same file as
+-        // last time, would skip the back-fill).
+-        let schemaBump = EPGSyncSchedule.schemaVersion < SyncFrequency.epgCurrentSchemaVersion
+-        if schemaBump { GuideSourceStateStore.shared.forgetFiles() }
+-        kick(background: true, force: schemaBump)
++        kick(background: true)
      }
  
 -    /// Lume GF: the player opened. A background refresh in flight stops and is owed; nothing new starts until
@@ -29,7 +58,7 @@ index 3feef60..1bfecf3 100644
          runOwedRefresh()
      }
  
-@@ -205,7 +205,8 @@ final class EPGSyncService {
+@@ -205,7 +207,8 @@ final class EPGSyncService {
  
      /// Lume GF: Apple's background time ran out. Stop a running refresh; the next trigger continues it.
      func cancelBackgroundRefresh() {
@@ -39,3 +68,56 @@ index 3feef60..1bfecf3 100644
          task.cancel()
      }
  
+@@ -307,6 +310,11 @@ final class EPGSyncService {
+ 
+     private func kick(background: Bool = false, force: Bool = false) {
+         guard let container, task == nil else { return }
++        // Lume GF: a guide-schema bump downloads and imports in full (an "unchanged" answer, or the same file as last
++        // time, would skip the back-fill). Here for every way in: a refresh held back by a video runs as an owed one.
++        let schemaBump = EPGSyncSchedule.schemaVersion < SyncFrequency.epgCurrentSchemaVersion
++        if schemaBump { GuideSourceStateStore.shared.forgetFiles() }
++        let force = force || schemaBump
+         isBackgroundRefresh = background
+         // Stays true if the player opens later on: the screens under it
+         // recompute when this turns false, Home's For You row by reading the
+diff --git a/LumeTests/Services/EPGSyncServiceTests.swift b/LumeTests/Services/EPGSyncServiceTests.swift
+index b226f1d..74b19b1 100644
+--- a/LumeTests/Services/EPGSyncServiceTests.swift
++++ b/LumeTests/Services/EPGSyncServiceTests.swift
+@@ -153,4 +153,36 @@ extension EPGSyncScheduleTests {
+         library.service.contentSyncDidFinish(succeeded: true)
+         #expect(await library.finishesRefresh())
+     }
++
++    /// Lume GF: channels synced while a refresh runs need another one after it, also when the viewer comes back to the
++    /// app (another "is it due?") in between.
++    @Test func `coming back during a refresh keeps the next one owed`() async throws {
++        let library = try Library(isPlayerOpen: true)
++        library.opensDuringDownload = true
++        library.startBackgroundRefresh()
++        #expect(await library.keepsWaiting())
++
++        library.service.channelsDidSync()
++        library.service.syncIfDue()
++        #expect(library.service.isRefreshOwed)
++
++        library.isPlayerOpen = false
++        #expect(await library.finishesRefresh())
++    }
++
++    /// Lume GF: a new guide version reads every file again in full, also when a playlist sync (or a video) held its
++    /// refresh back: what was remembered of the files is gone by the time the owed one asks.
++    @Test func `a held back refresh for a new guide version still reads the guide in full`() async throws {
++        let source = UUID()
++        GuideSourceStateStore.shared.update(source) { $0.etag = "\"old\"" }
++        let library = try Library(isPlayerOpen: false)
++        library.service.contentSyncDidStart()
++        library.startBackgroundRefresh()
++        #expect(await library.keepsWaiting())
++
++        library.service.contentSyncDidFinish(succeeded: true)
++        #expect(await library.finishesRefresh())
++        #expect(GuideSourceStateStore.shared.state(for: source).etag == nil)
++        #expect(EPGSyncSchedule.schemaVersion == SyncFrequency.epgCurrentSchemaVersion)
++    }
+ }

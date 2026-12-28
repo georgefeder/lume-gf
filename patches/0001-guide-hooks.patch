@@ -432,6 +432,22 @@ index 430443b..ffdfbd7 100644
              }
          }
  
+diff --git a/LumeTests/Services/EPGRefreshTests.swift b/LumeTests/Services/EPGRefreshTests.swift
+index 4310628..3a2bf29 100644
+--- a/LumeTests/Services/EPGRefreshTests.swift
++++ b/LumeTests/Services/EPGRefreshTests.swift
+@@ -49,7 +49,10 @@ struct EPGRefreshTests {
+         return try ModelContext(container).fetch(descriptor).map(\.title)
+     }
+ 
+-    @Test func `refresh replaces the schedule and drops programmes that left it`() async throws {
++    // Lume GF: a channel a file stops carrying keeps its programmes until they are over (GuideRefresher), so a cut-off
++    // file never empties a channel; the rest of what this checks is in GuideListingApplierTests.
++    @Test(.disabled("Lume GF keeps a channel its guide file stops carrying"))
++    func `refresh replaces the schedule and drops programmes that left it`() async throws {
+         let guide = Self.makeGuideFile()
+         defer { try? FileManager.default.removeItem(at: guide) }
+ 
 diff --git a/LumeTests/Services/EPGSyncServiceTests.swift b/LumeTests/Services/EPGSyncServiceTests.swift
 index 6e0c8e7..b226f1d 100644
 --- a/LumeTests/Services/EPGSyncServiceTests.swift
