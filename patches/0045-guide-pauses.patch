@@ -1,8 +1,8 @@
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index f2fe4ce..785e0ea 100644
+index 3feef60..1bfecf3 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
-@@ -123,18 +123,18 @@ final class EPGSyncService {
+@@ -149,18 +149,18 @@ final class EPGSyncService {
          kick(background: true, force: schemaBump)
      }
  
@@ -29,7 +29,7 @@ index f2fe4ce..785e0ea 100644
          runOwedRefresh()
      }
  
-@@ -179,7 +179,8 @@ final class EPGSyncService {
+@@ -205,7 +205,8 @@ final class EPGSyncService {
  
      /// Lume GF: Apple's background time ran out. Stop a running refresh; the next trigger continues it.
      func cancelBackgroundRefresh() {

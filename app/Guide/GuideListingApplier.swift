@@ -30,6 +30,10 @@ nonisolated struct GuideListingApplier {
     let container: ModelContainer
     /// Rows per page when reading the stored guide.
     var pageSize = 5000
+    /// How many programmes one `ModelContext` handles before a new one takes over: a context keeps every row it was
+    /// given until it goes itself, so one for a whole import held the entire guide in memory (Lume 3.7 measured 405 MB
+    /// for its own; an Apple TV ends the app instead of swapping).
+    var contextRows = saveThreshold
 
     /// How long a guide may go without a complete import before the programmes long over are cleared ahead of the
     /// next one (`GuideRefresher`), and how far back that clearing starts at the latest.
@@ -101,6 +105,22 @@ nonisolated struct GuideListingApplier {
         return earliest
     }
 
+    /// The context to go on with: a new one once this one's changes are saved, or the same one when the save failed
+    /// (they go with the next).
+    private func next(after context: ModelContext) -> ModelContext {
+        if context.hasChanges {
+            GFGuidePause.shared.waitWhileHeld() // no write while video plays
+            guard (try? context.save()) != nil else { return context }
+        }
+        return Self.newContext(container)
+    }
+
+    private static func newContext(_ container: ModelContainer) -> ModelContext {
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        return context
+    }
+
     /// Every stored listing's comparable content, read in pages with only the compared fields. (Paging by "id after
     /// the last one" skipped rows: the store sorts ids its own way, not as `>` compares them.)
     func loadStored() -> [String: GuideDiffPlanner.Stored] {
@@ -148,8 +168,9 @@ nonisolated struct GuideListingApplier {
         let run = Run(
             planner: GuideDiffPlanner(stored: rows, claimableChannels: claimableChannels, now: now,
                                       allChannels: allChannels, keepPast: Self.keepAired),
-            context: ModelContext(container),
-            saveEvery: saveEvery
+            context: Self.newContext(container),
+            saveEvery: saveEvery,
+            renew: { next(after: $0) }
         )
         var parse = (count: 0, completed: true)
         if let nowFirst {
@@ -201,9 +222,7 @@ nonisolated struct GuideListingApplier {
     func applyChanges(fileURL: URL, claimableChannels: Set<String>, removed: [String], window: DateInterval? = nil,
                       saveEvery: Int = saveThreshold,
                       shouldStop: @escaping () -> Bool = GFGuidePause.stopOrWait, sweep: Sweep? = nil) -> Result {
-        let context = ModelContext(container)
-        context.autosaveEnabled = false
-        let run = ChangeRun()
+        let run = ChangeRun(context: Self.newContext(container))
         let parse = XMLTVParser.parseChecked(fileURL: fileURL, batchSize: 2000, shouldStop: shouldStop) { batch in
             autoreleasepool {
                 var byID: [String: ParsedProgramme] = [:]
@@ -219,6 +238,7 @@ nonisolated struct GuideListingApplier {
                     }
                 }
                 let ids = Array(byID.keys)
+                let context = run.context
                 let rows = (try? context.fetch(FetchDescriptor<EPGListing>(
                     predicate: #Predicate { ids.contains($0.id) }
                 ))) ?? []
@@ -250,10 +270,11 @@ nonisolated struct GuideListingApplier {
                     run.result.claimedChannels.insert(p.channelId)
                 }
                 run.pending += written
-                if run.pending >= saveEvery {
-                    GFGuidePause.shared.waitWhileHeld() // no write while video plays
-                    try? context.save()
+                run.handled += ids.count // the ones left alone too: their rows are held as well
+                if run.pending >= saveEvery || run.handled >= contextRows {
+                    run.context = next(after: context)
                     run.pending = 0
+                    run.handled = 0
                 }
             }
         }
@@ -264,13 +285,13 @@ nonisolated struct GuideListingApplier {
             while start < removed.count {
                 let chunk = Array(removed[start ..< min(start + Self.deleteChunk, removed.count)])
                 GFGuidePause.shared.waitWhileHeld() // no write while video plays
-                try? context.delete(model: EPGListing.self, where: #Predicate { chunk.contains($0.id) })
+                try? run.context.delete(model: EPGListing.self, where: #Predicate { chunk.contains($0.id) })
                 start += Self.deleteChunk
             }
             result.deleted = removed.count
         }
         GFGuidePause.shared.waitWhileHeld() // no write while video plays
-        try? context.save()
+        try? run.context.save()
         return result
     }
 
@@ -382,24 +403,34 @@ nonisolated struct GuideListingApplier {
     /// `applyChanges`' counts, shared with the parser's batch callback.
     private nonisolated final class ChangeRun {
         var result = Result()
+        var context: ModelContext
+        /// Programmes written since the last save, and all of them since this context took over.
         var pending = 0
+        var handled = 0
+
+        init(context: ModelContext) {
+            self.context = context
+        }
     }
 
     /// Mutable state shared with the parser's batch callback.
     private nonisolated final class Run {
         var planner: GuideDiffPlanner
-        let context: ModelContext
+        var context: ModelContext
         /// What this file inserted or changed, merged into the stored rows at the end.
         var changed: [String: GuideDiffPlanner.Stored] = [:]
         var result = Result()
         var pending = 0
         let saveEvery: Int
+        /// Saves and gives the context to go on with (`next(after:)`).
+        let renew: (ModelContext) -> ModelContext
 
-        init(planner: GuideDiffPlanner, context: ModelContext, saveEvery: Int) {
+        init(planner: GuideDiffPlanner, context: ModelContext, saveEvery: Int,
+             renew: @escaping (ModelContext) -> ModelContext) {
             self.planner = planner
             self.context = context
             self.saveEvery = saveEvery
-            context.autosaveEnabled = false
+            self.renew = renew
         }
 
         func apply(_ batch: [ParsedProgramme]) {
@@ -441,8 +472,7 @@ nonisolated struct GuideListingApplier {
             result.updated += plan.updates.count
             pending += plan.inserts.count + plan.updates.count
             if pending >= saveEvery {
-                GFGuidePause.shared.waitWhileHeld() // no write while video plays
-                try? context.save()
+                context = renew(context)
                 pending = 0
             }
         }

@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Components/Detail/MediaDetailComponents.swift b/Lume/Views/Components/Detail/MediaDetailComponents.swift
-index 0e2885a..ee1bc61 100644
+index 3477e0a..ba44ab1 100644
 --- a/Lume/Views/Components/Detail/MediaDetailComponents.swift
 +++ b/Lume/Views/Components/Detail/MediaDetailComponents.swift
-@@ -240,10 +240,9 @@ struct GlassIconButton: View {
+@@ -253,10 +253,9 @@ struct GlassIconButton: View {
                  // place; constant-symbol callers such as Back are unaffected.
                  .symbolReplaceTransition(value: systemImage)
                  .font(.system(size: 15, weight: .semibold))

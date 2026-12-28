@@ -191,10 +191,10 @@ index 5d8fd62..7107799 100644
          }
          Logger.player.log("reconnect: reloading KSPlayer stream")
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index 635223c..f5f9321 100644
+index 8e815a7..79d6f62 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -126,6 +126,7 @@ struct KSPlayerEngineView: View {
+@@ -127,6 +127,7 @@ struct KSPlayerEngineView: View {
      @State var isSearchingSubtitles = false
      @State var isSeeking = false
      @State var seekPosition: TimeInterval = 0
@@ -202,7 +202,7 @@ index 635223c..f5f9321 100644
      /// PiP state and its observer task are `internal` (not `private`) so the
      /// PiP observation in `KSPlayerEngineView+Playback.swift` can drive them.
      @State var isPipActive = false
-@@ -244,14 +245,7 @@ struct KSPlayerEngineView: View {
+@@ -245,14 +246,7 @@ struct KSPlayerEngineView: View {
                      // which triggers "onChange updated multiple times per
                      // frame" warnings.
                      DispatchQueue.main.async {
@@ -218,7 +218,7 @@ index 635223c..f5f9321 100644
                          notePlaybackProgress(current)
                          noteClockDrift()
                          // syncState (onStateChanged) already refreshes this
-@@ -326,6 +320,7 @@ struct KSPlayerEngineView: View {
+@@ -327,6 +321,7 @@ struct KSPlayerEngineView: View {
              .hueFrameSource(coordinator, isPictureInPicture: isPipActive)
              .onAppear {
                  engine.attach(coordinator: coordinator)
@@ -226,7 +226,7 @@ index 635223c..f5f9321 100644
                  attachNowPlayingTransport()
                  scheduleHide()
                  startStartupWatchdog()
-@@ -353,6 +348,7 @@ struct KSPlayerEngineView: View {
+@@ -354,6 +349,7 @@ struct KSPlayerEngineView: View {
                  }
              }
              .onChange(of: media) { _, _ in
@@ -234,7 +234,7 @@ index 635223c..f5f9321 100644
                  // The host swapped the stream (KSPlayer reloads its URL
                  // automatically). Reset local scrubbing / panel state.
                  gfDrawn = false // Lume GF
-@@ -465,14 +461,7 @@ struct KSPlayerEngineView: View {
+@@ -466,14 +462,7 @@ struct KSPlayerEngineView: View {
                      }
                  } onPlay: { current, total in
                      DispatchQueue.main.async {

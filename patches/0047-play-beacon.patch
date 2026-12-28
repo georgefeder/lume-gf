@@ -43,10 +43,10 @@ index c9c575e..a98adc0 100644
              "engine fallback \(previous, privacy: .public) -> \(replacement, privacy: .public)"
          )
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index c18b09e..706f3e2 100644
+index ce261cd..48b5a66 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -447,6 +447,7 @@ struct FullScreenPlayerView: View {
+@@ -450,6 +450,7 @@ struct FullScreenPlayerView: View {
                PlaylistStreamFormat.gfOtherContainer(of: media.url) != nil
          else { return false }
          gfTSRetry = (media.id, engineAttempt)
@@ -135,10 +135,10 @@ index 7107799..7661fbf 100644
          // Reset session gates so stale callbacks from the previous session don't
          // prematurely clear the spinner or reset the reconnect budget.
 diff --git a/Lume/Views/Player/KSPlayerEngineView.swift b/Lume/Views/Player/KSPlayerEngineView.swift
-index f5f9321..8037770 100644
+index 79d6f62..bfe67f8 100644
 --- a/Lume/Views/Player/KSPlayerEngineView.swift
 +++ b/Lume/Views/Player/KSPlayerEngineView.swift
-@@ -333,6 +333,7 @@ struct KSPlayerEngineView: View {
+@@ -334,6 +334,7 @@ struct KSPlayerEngineView: View {
                  cancelStartupWatchdog()
                  cancelStallWatchdog()
                  PlaybackQoE.shared.endSession()

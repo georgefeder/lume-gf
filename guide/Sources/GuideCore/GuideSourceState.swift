@@ -81,11 +81,20 @@ nonisolated struct GuideSourceState: Codable, Equatable {
 }
 
 /// Every source's state in one small JSON file, safe to use from any thread. The shared store sits next to Lume's
-/// own database (`default.store` in Application Support), so a storage cleanup removes both together.
+/// own database (`default.store`), so a storage cleanup removes both together.
 nonisolated final class GuideSourceStateStore: @unchecked Sendable {
-    static let shared = GuideSourceStateStore(
-        fileURL: URL.applicationSupportDirectory.appending(path: "GuideSourceState.json")
-    )
+    static let shared = GuideSourceStateStore(fileURL: directory.appending(path: "GuideSourceState.json"))
+
+    /// Application Support, or Caches on an Apple TV: it lets an app write nowhere else, and a file saved to
+    /// Application Support there is lost without an error (Lume 3.7 found it on a real one; the simulator allows it).
+    /// Lost, every launch counted as "never checked" and took the whole guide again.
+    static var directory: URL {
+        #if os(tvOS)
+            URL.cachesDirectory
+        #else
+            URL.applicationSupportDirectory
+        #endif
+    }
 
     private let fileURL: URL
     private let lock = NSLock()

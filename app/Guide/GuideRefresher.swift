@@ -22,6 +22,9 @@ nonisolated final class GuideRefresher {
     var allChannelIDs: Set<String>?
     /// A stale guide's programmes on now are in, ahead of the rest of its file (EPGSyncManager tells the guide screens).
     var onNowReady: @Sendable () -> Void = {}
+    /// Awaited between a file's download and its import (EPGSyncService, Lume 3.7): a background refresh waits there
+    /// while video plays, holding no thread. A video that starts during the import still pauses it (GFGuidePause).
+    var beforeImport: @Sendable () async -> Void = {}
     private var index: GuideStoredIndex?
     /// This refresh's timings, sent to the server when it ends however it ends (GFGuideReporter).
     private var timing: GFGuideTiming?
@@ -109,6 +112,17 @@ nonisolated final class GuideRefresher {
             return Outcome(claimedChannelIDs: state.channelIDs.intersection(knownChannelIDs), summary: "unchanged")
         case let .file(file, etag, lastModified, serverBuild, isTemporary):
             defer { if isTemporary { try? FileManager.default.removeItem(at: file) } }
+            await beforeImport()
+            if Task.isCancelled {
+                timing?.why = "stopped"
+                throw CancellationError()
+            }
+            // the wait can take hours, and the system may clear `tmp` meanwhile: the stored guide stays as it is
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                timing?.why = "incomplete"
+                states.update(sourceID) { $0.recordFailure("guide file gone", at: now()) }
+                throw Failure.incompleteFile
+            }
             if let delta = GuideDelta.header(ofFileAt: file) {
                 guard let since, delta.since == since else {
                     // a change file for another build than this device's: the full guide instead, asked once (a

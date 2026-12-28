@@ -62,10 +62,10 @@ index 8ad6941..c9c575e 100644
      }
  
 diff --git a/Lume/Services/Sync/EPGSyncService.swift b/Lume/Services/Sync/EPGSyncService.swift
-index fc6f0b6..f2fe4ce 100644
+index c15e7ea..3feef60 100644
 --- a/Lume/Services/Sync/EPGSyncService.swift
 +++ b/Lume/Services/Sync/EPGSyncService.swift
-@@ -127,6 +127,7 @@ final class EPGSyncService {
+@@ -153,6 +153,7 @@ final class EPGSyncService {
      /// `playbackDidEnd`.
      func playbackDidStart() {
          if let task, isBackgroundRefresh {

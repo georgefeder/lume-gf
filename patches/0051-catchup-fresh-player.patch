@@ -1,8 +1,8 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView.swift b/Lume/Views/Player/FullScreenPlayerView.swift
-index 706f3e2..b7cf57f 100644
+index 48b5a66..56ae071 100644
 --- a/Lume/Views/Player/FullScreenPlayerView.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView.swift
-@@ -517,7 +517,10 @@ struct FullScreenPlayerView: View {
+@@ -520,7 +520,10 @@ struct FullScreenPlayerView: View {
                  onSelectMedia: switchMedia,
                  onCompleteCurrentItem: completeActiveEpisode, onRemoteAdvance: remoteAdvanceHandler, coordinator: adoptedKSCoordinator ?? .init(), isAdoptedSession: adoptedKSCoordinator != nil
              )

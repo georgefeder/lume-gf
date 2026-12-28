@@ -1,9 +1,9 @@
 diff --git a/Lume/Views/Movies/MovieDetailView.swift b/Lume/Views/Movies/MovieDetailView.swift
-index 2b9a922..5fb80e4 100644
+index 4d838b1..7942489 100644
 --- a/Lume/Views/Movies/MovieDetailView.swift
 +++ b/Lume/Views/Movies/MovieDetailView.swift
 @@ -85,7 +85,8 @@ struct MovieDetailView: View {
-             .background(backgroundColor)
+             .background(Color.detailBackground)
              .paywall(isPresented: $showDownloadPaywall, highlight: .downloads)
              #if os(iOS)
 -                .toolbar(.hidden, for: .tabBar)
@@ -12,8 +12,26 @@ index 2b9a922..5fb80e4 100644
                  .navigationBarBackButtonHidden(true)
                  .toolbarBackground(.hidden, for: .navigationBar)
              #endif
+diff --git a/Lume/Views/Person/PersonDetailView.swift b/Lume/Views/Person/PersonDetailView.swift
+index 0b8a24f..e459f72 100644
+--- a/Lume/Views/Person/PersonDetailView.swift
++++ b/Lume/Views/Person/PersonDetailView.swift
+@@ -179,11 +179,10 @@ struct PersonDetailView: View {
+     }
+ 
+     private extension View {
+-        /// The detail page it was pushed from hides the tab bar too.
++        /// Lume GF: the tab bar stays, as on the detail page it was pushed from.
+         func personPageChrome() -> some View {
+             #if os(iOS)
+-                toolbar(.hidden, for: .tabBar)
+-                    .navigationBarTitleDisplayMode(.inline)
++                navigationBarTitleDisplayMode(.inline)
+             #else
+                 self
+             #endif
 diff --git a/Lume/Views/Series/SeriesDetailView.swift b/Lume/Views/Series/SeriesDetailView.swift
-index fb8a514..f8a7998 100644
+index bb197e8..270fc1c 100644
 --- a/Lume/Views/Series/SeriesDetailView.swift
 +++ b/Lume/Views/Series/SeriesDetailView.swift
 @@ -82,21 +82,9 @@ struct SeriesDetailView: View {
@@ -29,7 +47,7 @@ index fb8a514..f8a7998 100644
 -                        .transition(.opacity)
 -                }
 -            }
--            .background(backgroundColor)
+-            .background(Color.detailBackground)
 -            #if os(iOS)
 -                .toolbar(.hidden, for: .tabBar)
 -                .navigationBarBackButtonHidden(true)
@@ -56,7 +74,7 @@ index fb8a514..f8a7998 100644
 +                        .transition(.opacity)
 +                }
 +            }
-+            .background(backgroundColor)
++            .background(Color.detailBackground)
 +            #if os(iOS)
 +                // Lume GF: the tab bar stays (Georgs, 6 Nov: back on Home it came a second late or never on the
 +                // iPhone and the iPhone Duo); hidden here, iOS did not always bring it back

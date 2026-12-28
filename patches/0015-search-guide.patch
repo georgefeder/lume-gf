@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/SearchView.swift b/Lume/Views/SearchView.swift
-index d0129b2..79173f2 100644
+index 50840d8..f4cb0d9 100644
 --- a/Lume/Views/SearchView.swift
 +++ b/Lume/Views/SearchView.swift
 @@ -37,6 +37,8 @@ struct SearchView: View {
