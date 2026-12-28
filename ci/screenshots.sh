@@ -8,7 +8,7 @@ LUME="${1:?usage: screenshots.sh LUME_DIR OUT_DIR}"; OUT="${2:?usage: screenshot
 CI=$(cd "$(dirname "$0")" && pwd); LUME=$(cd "$LUME" && pwd); mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
 DD="${GF_DERIVED_DATA:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gf-derived}"; WAIT="${GF_SHOT_WAIT:-15}"
 SETTLE="${GF_BOOT_SETTLE:-120}"; FILM="${GF_FILM_SECONDS:-9}"; REC_GRACE="${GF_REC_GRACE:-20}"
-REC_PAUSE="${GF_REC_PAUSE:-5}"
+REC_PAUSE="${GF_REC_PAUSE:-5}"; REBOOT_SETTLE="${GF_REBOOT_SETTLE:-45}"; BOOT_LIMIT="${GF_BOOT_LIMIT:-600}"
 LOGS="$OUT/logs"; mkdir -p "$LOGS"; DIED=0; FLASHED=0; NOFILM=0; NOPIC=0  # the app's own output, kept with the pictures
 SHOT_DISPLAYS=""  # "<id>:<name> ..." while shooting a simulator with more than one display
 # Apple's public HLS test stream (bipbop), for the shots that need a playing picture
@@ -26,13 +26,18 @@ build() {  # $1 = simulator id, $2 = products folder; prints the built .app
   find "$DD/Build/Products/Debug-$2" -maxdepth 1 -name '*.app' | head -1
 }
 
+booted() {  # $1 = simulator id: waits until it has started, BOOT_LIMIT seconds at most (macOS has no timeout command)
+  # it takes three to five minutes; once it hung for an hour, half the job's time (run 52237465184, second try)
+  perl -e 'alarm shift; exec @ARGV or exit 127' "$BOOT_LIMIT" xcrun simctl bootstatus "$1" -b >/dev/null
+}
+
 start() {  # $1 = simulator id, $2 = app; prints the bundle id
   # a second boot when the first one goes down: Xcode 27.1's simulator was "Shutdown" by install time (run 39984530532)
   for TRY in 1 2; do
     xcrun simctl boot "$1" >/dev/null 2>&1 || true
-    xcrun simctl bootstatus "$1" -b >/dev/null && xcrun simctl install "$1" "$2" && break
+    booted "$1" && xcrun simctl install "$1" "$2" && break
     [ "$TRY" = 1 ] || return 1
-    echo "screenshots: the simulator went down while starting; booting it again" >&2
+    echo "screenshots: the simulator went down or hung while starting; booting it again" >&2
     xcrun simctl shutdown "$1" >/dev/null 2>&1 || true
   done
   plutil -extract CFBundleIdentifier raw -o - "$2/Info.plist"
@@ -82,6 +87,18 @@ later() {  # $1 = simulator id, $2 = name: the same screen pictured again GF_LAT
   fi
 }
 
+fresh() {  # $1 = simulator id: restarted, in the look it was in (the app stays installed)
+  LOOK_WAS=$(xcrun simctl ui "$1" appearance 2>/dev/null || true)
+  for BTRY in 1 2; do
+    xcrun simctl shutdown "$1" >/dev/null 2>&1 || true
+    xcrun simctl boot "$1" >/dev/null 2>&1 || true
+    booted "$1" 2>/dev/null && break
+    [ "$BTRY" = 1 ] || echo "screenshots: the simulator did not come back after a restart"
+  done
+  case "$LOOK_WAS" in dark | light) xcrun simctl ui "$1" appearance "$LOOK_WAS" >/dev/null 2>&1 || true ;; esac
+  sleep "$REBOOT_SETTLE"
+}
+
 film() {  # $1 = simulator id, $2 = bundle id, $3 = name, rest = launch arguments; films the screen, keeps frames
   SIM="$1"; BID="$2"; NAME="$3"; shift 3
   for TRY in 1 2 3; do
@@ -103,6 +120,10 @@ film() {  # $1 = simulator id, $2 = bundle id, $3 = name, rest = launch argument
     [ -s "$LOGS/$NAME.mp4" ] && break
     WHY=$(tail -n 1 "$LOGS/$NAME.rec.txt" 2>/dev/null)
     echo "screenshots: film-$NAME: the simulator's recorder gave no film (try $TRY): $WHY"
+    # a recorder stopped that way leaves its recording open in the simulator, which then refuses every later one ("A
+    # recording is already in progress": all six tries of run 52237465184): only a restart ends it, so the next take,
+    # of this film or the next, starts in a fresh simulator
+    fresh "$SIM"
   done
   if [ ! -s "$LOGS/$NAME.mp4" ]; then
     echo "screenshots: no film of $NAME"; NOFILM=1; return 0
