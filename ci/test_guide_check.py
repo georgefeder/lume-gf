@@ -346,6 +346,21 @@ class MainTests(unittest.TestCase):
             f.write("GFDemo tabletop: ksPlayer splits round the fold\n")
         self.assertFalse(gc.above_ok(log)[0])
 
+    def test_the_player_stands_alone_on_the_outer_screen(self):
+        # Georgs, 29 Dec, on build 170: Lume's guide sat under a small picture there, the buttons over the clock
+        d = tempfile.mkdtemp()
+        log = os.path.join(d, "duo-player-upright.err")
+        self.assertFalse(gc.alone_ok(log)[0])
+        with open(log, "w") as f:  # what build 170 logs there: no word of the outer screen
+            f.write("GFDemo tabletop: side column: right (466x678, insets 0 and 84)\n")
+        self.assertFalse(gc.alone_ok(log)[0])
+        with open(log, "w") as f:
+            f.write("GFDemo tabletop: outer screen: a pane below\n")
+        self.assertFalse(gc.alone_ok(log)[0])
+        with open(log, "w") as f:
+            f.write("GFDemo tabletop: outer screen: the player alone\n")
+        self.assertTrue(gc.alone_ok(log)[0])
+
     def test_missing_pictures_and_logs_are_failures_not_passes(self):
         d = tempfile.mkdtemp()
         os.makedirs(os.path.join(d, "logs"))

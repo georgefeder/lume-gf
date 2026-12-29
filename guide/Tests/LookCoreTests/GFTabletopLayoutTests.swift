@@ -180,6 +180,20 @@ struct GFTabletopLayoutTests {
         #expect(!GFTabletopLayout.controlsUseWholeWidth(size: sideways, leading: 62, trailing: 62))
     }
 
+    /// Georgs, 29 Dec, on build 170: no guide below the player on the Duo's outer screen.
+    @Test func thePlayerStandsAloneOnTheOuterScreenOnly() {
+        let outer = CGSize(width: 466, height: 678)
+        #expect(GFTabletopLayout.playerStandsAlone(size: outer, leading: 0, trailing: 84))
+        #expect(GFTabletopLayout.playerStandsAlone(size: outer, leading: 84, trailing: 0)) // turned round
+        // the inner screen keeps the pane, with a column at its side or without
+        let inner = CGSize(width: 669, height: 951)
+        #expect(!GFTabletopLayout.playerStandsAlone(size: inner, leading: 0, trailing: 0))
+        #expect(!GFTabletopLayout.playerStandsAlone(size: inner, leading: 0, trailing: 84))
+        // so does every other iPhone; on its side none has a pane anyway
+        #expect(!GFTabletopLayout.playerStandsAlone(size: CGSize(width: 402, height: 874), leading: 0, trailing: 0))
+        #expect(!GFTabletopLayout.playerStandsAlone(size: CGSize(width: 678, height: 466), leading: 0, trailing: 84))
+    }
+
     @Test func `the pretend fold splits the screen in the middle`() {
         let split = GFTabletopLayout.split(size: duo, folds: [GFTabletopLayout.demoFold(size: duo)])
         #expect(split?.video.height == 463.5 && split?.panel.height == 463.5)
