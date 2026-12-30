@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
-index ced4346..9b3b39c 100644
+index ced4346..00af3a7 100644
 --- a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
 @@ -57,12 +57,20 @@ extension EnvironmentValues {
@@ -23,7 +23,7 @@ index ced4346..9b3b39c 100644
  
          private var isPad: Bool {
              UIDevice.current.userInterfaceIdiom == .pad
-@@ -70,7 +78,10 @@ extension EnvironmentValues {
+@@ -70,7 +78,11 @@ extension EnvironmentValues {
  
          var body: some View {
              GeometryReader { proxy in
@@ -31,11 +31,12 @@ index ced4346..9b3b39c 100644
 +                // Lume GF: read in this pass too, so opened standing the pane never shows first
 +                let stoodUp = gfTabletop != nil
 +                    || GFTabletopLayout.split(size: proxy.size, folds: GFTabletop.folds(proxy)) != nil
-+                let available = companion(for: proxy.size, stoodUp: stoodUp)
++                let standsAlone = gfStandsAlone(proxy) // Lume GF
++                let available = companion(for: proxy.size, withoutPane: stoodUp || standsAlone)
                  let isPortrait = proxy.size.height > proxy.size.width
                  let companion = isExpanded ? .none : available
                  let isSplit = companion != .none
-@@ -78,8 +89,10 @@ extension EnvironmentValues {
+@@ -78,8 +90,10 @@ extension EnvironmentValues {
                      video
                          .frame(
                              width: proxy.size.width,
@@ -47,7 +48,17 @@ index ced4346..9b3b39c 100644
                          .environment(\.playerIsCompactFrame, isSplit)
                          .environment(
                              \.playerControlsMetrics,
-@@ -107,6 +120,10 @@ extension EnvironmentValues {
+@@ -101,12 +115,20 @@ extension EnvironmentValues {
+                 .onChange(of: isPortrait, initial: true) { _, isPortrait in
+                     if isPortrait { PlayerOrientationLock.noteIsPortrait() }
+                 }
++                // Lume GF: for the live log and the screenshots' check
++                .onChange(of: standsAlone, initial: true) { _, standsAlone in
++                    if standsAlone { GFTabletop.log("outer screen: \(isSplit ? "a pane below" : "the player alone")") }
++                }
+             }
+             .background {
+                 WindowFillsScreenProbe { fills in
                      if fillsScreen != fills { fillsScreen = fills }
                  }
              }
@@ -58,10 +69,18 @@ index ced4346..9b3b39c 100644
              .onAppear { isEnabled = PlayerSettings.Playback.portraitCompanion }
              .onChange(of: scenePhase) { _, phase in
                  guard phase == .active else { return }
-@@ -114,13 +131,27 @@ extension EnvironmentValues {
+@@ -114,13 +136,35 @@ extension EnvironmentValues {
              }
          }
  
++        /// Lume GF: on the iPhone Duo's outer screen the player opens alone, as before Lume 3.6. Read in the layout pass
++        /// itself, so the pane never shows first; the player is laid out beside the screen's side column.
++        private func gfStandsAlone(_ proxy: GeometryProxy) -> Bool {
++            let sides = proxy.safeAreaInsets
++            let screen = CGSize(width: proxy.size.width + sides.leading + sides.trailing, height: proxy.size.height)
++            return GFTabletopLayout.playerStandsAlone(size: screen, leading: sides.leading, trailing: sides.trailing)
++        }
++
 +        /// Lume GF: how tall a player that doesn't split itself is above the fold, below the status bar's room.
 +        private var gfAboveFold: CGFloat? {
 +            guard !gfSplitsItself, let gfTabletop else { return nil }
@@ -76,15 +95,15 @@ index ced4346..9b3b39c 100644
 +
          /// The companion the split layout would show without the expansion.
 -        private func companion(for size: CGSize) -> PlayerCompanionContent {
-+        /// Lume GF: none on an iPhone Duo stood up half folded, nor with Rotate to Landscape on, as its setting says
-+        /// (it would flash up while the phone turns, as when a Duo is opened flat).
-+        private func companion(for size: CGSize, stoodUp: Bool) -> PlayerCompanionContent {
++        /// Lume GF: none on an iPhone Duo stood up half folded or on its outer screen, nor with Rotate to Landscape on,
++        /// as its setting says (it would flash up while the phone turns, as when a Duo is opened flat).
++        private func companion(for size: CGSize, withoutPane: Bool) -> PlayerCompanionContent {
              PlayerPortraitLayout.resolve(
                  size: size,
                  fillsScreen: fillsScreen,
                  isPad: isPad,
 -                isEnabled: isEnabled,
-+                isEnabled: isEnabled && !stoodUp && !PlayerOrientationLock.appliesToNewPlayer,
++                isEnabled: isEnabled && !withoutPane && !PlayerOrientationLock.appliesToNewPlayer,
                  contentRef: media.contentRef,
                  isDismissing: isDismissing,
                  isExpanded: false

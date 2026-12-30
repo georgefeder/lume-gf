@@ -230,6 +230,9 @@ jobs:
           echo "GF_SPM=$RUNNER_TEMP/spm" >> "$GITHUB_ENV"
           sh gf/ci/apply-dep-patches.sh gf Lume "$RUNNER_TEMP/spm"
       - name: Screenshots (demo channels, iPhone and Apple TV)
+        # its own limit, below the job's: stopped by the job's (a stuck simulator, run 52512517318) neither the pictures
+        # taken so far nor the log were kept. Usually 55 minutes.
+        timeout-minutes: 105
         run: sh gf/ci/screenshots.sh Lume "$RUNNER_TEMP/screenshots"
       # what Georgs saw on build 9 (programmes beside and under the panel, the first row in the fade, a focused long
       # programme over its neighbour) must not come back

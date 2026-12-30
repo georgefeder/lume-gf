@@ -227,7 +227,7 @@ if DUO=$(new_duo) && [ -n "$DUO" ]; then
   # the continue banner above the tab bar on both screens (Georgs, 3 Nov: it sat wrong on every device)
   shoot "$DUO" "$DBID" duo-banner -GFDemo banner
   # the player upright, unfolded: on the front screen the controls take the whole width beside the column iOS keeps
-  # down its side for the clock and the camera, as the picture does (Georgs, 31 Oct)
+  # down its side for the clock and the camera, as the picture does (Georgs, 31 Oct), and no guide below (29 Dec)
   shoot "$DUO" "$DBID" duo-player-upright -GFDemo list -GFDemoMoves play -GFDemoStream "$TEST_STREAM"
   # a channel that never starts (the demo's made-up address): the spinner centred, a close button to leave by
   # (Georgs, 1 Nov: "while its loading the screen is inactive")

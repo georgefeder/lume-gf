@@ -146,4 +146,13 @@ nonisolated enum GFTabletopLayout {
     static func controlsUseWholeWidth(size: CGSize, leading: CGFloat, trailing: CGFloat) -> Bool {
         size.height > size.width && max(leading, trailing) > 0
     }
+
+    /// Whether the player stands alone on a screen this `size` (the whole screen, its side insets included), with no
+    /// guide, episodes or details below it: the iPhone Duo's outer screen, held upright. Lume 3.6's pane made the
+    /// picture small there, with its buttons over the clock and the battery and the pane stopping short of the column
+    /// (Georgs, 29 Dec, on build 170: "it looks very weird ... just make it how it was before, that it just enters the
+    /// player and that's it"). The inner screen (669 points wide) keeps the pane, whatever its insets.
+    static func playerStandsAlone(size: CGSize, leading: CGFloat, trailing: CGFloat) -> Bool {
+        size.width < 600 && controlsUseWholeWidth(size: size, leading: leading, trailing: trailing)
+    }
 }

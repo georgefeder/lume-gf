@@ -81,10 +81,44 @@ index 3feef60..f61b6a5 100644
          // Stays true if the player opens later on: the screens under it
          // recompute when this turns false, Home's For You row by reading the
 diff --git a/LumeTests/Services/EPGSyncServiceTests.swift b/LumeTests/Services/EPGSyncServiceTests.swift
-index b226f1d..74b19b1 100644
+index b226f1d..d82967e 100644
 --- a/LumeTests/Services/EPGSyncServiceTests.swift
 +++ b/LumeTests/Services/EPGSyncServiceTests.swift
-@@ -153,4 +153,36 @@ extension EPGSyncScheduleTests {
+@@ -10,6 +10,7 @@
+ 
+ import Foundation
+ @testable import Lume
++import os
+ import SwiftData
+ import Testing
+ 
+@@ -69,12 +70,22 @@ extension EPGSyncScheduleTests {
+             (try? ModelContext(container).fetch(FetchDescriptor<EPGSource>()))?.first?.syncStatus == .syncing
+         }
+ 
+-        /// Whether the refresh finishes within a few seconds.
++        /// Whether the refresh finishes.
++        /// Lume GF: within two minutes, not Lume's five seconds. A refresh runs at utility priority, which a busy test Mac
++        /// may give no time at all for 40 s (test run 354: one with no source to read; runs 358 and 360 failed here). One
++        /// that is stuck for good still fails, and says whether other work of that priority runs.
+         func finishesRefresh() async -> Bool {
+-            for _ in 0 ..< 500 {
++            let clock = ContinuousClock()
++            let start = clock.now
++            while clock.now - start < .seconds(120) {
+                 if hasGuide, !service.isSyncing { return true }
+-                try? await Task.sleep(for: .milliseconds(10))
++                try? await Task.sleep(for: clock.now - start < .seconds(5) ? .milliseconds(10) : .milliseconds(200))
+             }
++            let ran = OSAllocatedUnfairLock(initialState: false)
++            Task.detached(priority: .utility) { ran.withLock { $0 = true } }
++            try? await Task.sleep(for: .seconds(5))
++            let others = ran.withLock { $0 } ? "runs: the refresh is stuck" : "does not run either: the Mac is too busy"
++            Issue.record("the refresh did not finish in 120 s; other work at utility priority \(others)")
+             return false
+         }
+ 
+@@ -153,4 +164,36 @@ extension EPGSyncScheduleTests {
          library.service.contentSyncDidFinish(succeeded: true)
          #expect(await library.finishesRefresh())
      }

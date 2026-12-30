@@ -6,7 +6,8 @@ shows Recently Watched and the recently added films and series (his Apple TV's H
 below the first screen are never drawn, so the recently added rows are checked on a second picture of Home with
 Recently Watched and Favorites switched off. The continue banner sits whole on screen: above the tab bar and centred on
 the iPhone, top right on the Apple TV's safe area and margins. The player on an iPhone Duo stood up half folded splits
-at the fold (Georgs, 23 Dec: in build 164 Lume 3.6's guide under a small picture took the lower half instead).
+at the fold (Georgs, 23 Dec: in build 164 Lume 3.6's guide under a small picture took the lower half instead), and on
+its outer screen it stands alone, with no guide below (29 Dec, on build 170).
 Positions come from the demo build's log lines ("GFDemo guide geometry:", "GFDemo focused programme:", in points on
 screen), brightness from png-lines.swift. Exit 1 when a check fails. Usage: guide-check.py <screenshots dir>"""
 import os, re, statistics, subprocess, sys
@@ -23,6 +24,8 @@ FOLD = re.compile(r"GFDemo tabletop: 1 fold region\(s\) \[\d+x(\d+) at -?\d+,(\d
 FOLDED_SHOTS = ("duo-player-folded", "duo-player-opened")
 # the same with a player that doesn't split itself (any engine but KSPlayer): it goes above the fold whole
 ABOVE_SHOTS = ("duo-player-folded-avplayer",)
+# on the Duo's outer screen, the one its simulator shows
+OUTER_SHOTS = ("duo-player-upright", "duo-player-loading", "duo-player-level")
 HOME_TOP = ("Recently Watched",)
 HOME_ADDED = ("Recently Added Movies", "Recently Added Series")
 HOME_SHOTS = {"iphone-home-dark": HOME_TOP, "tv-home": HOME_TOP,
@@ -195,6 +198,18 @@ def above_ok(log_path):
     return told[-1].endswith("goes above the fold whole"), told[-1]
 
 
+def alone_ok(log_path):
+    """The player on the iPhone Duo's outer screen, from "outer screen: the player alone" in its log."""
+    try:
+        with open(log_path, errors="replace") as f:
+            told = [line[len(TABLETOP):].strip() for line in f if line.startswith(TABLETOP + " outer screen:")]
+    except OSError:
+        told = []
+    if not told:
+        return False, "the player never told it was on the outer screen"
+    return told[-1].endswith("the player alone"), told[-1]
+
+
 def residual(values, half=20):
     """How far brightness strays from its own neighbourhood along a line: rows of tiles stray, a smooth backdrop
     (the Apple TV's gradient) does not."""
@@ -320,6 +335,8 @@ def run_checks(out, sample):
         results.append(("half folded player (%s)" % shot,) + folded_ok(os.path.join(logs, shot + ".err")))
         results.append(("picture centred above the hinge (%s)" % shot,)
                        + centred_ok(os.path.join(logs, shot + ".err")))
+    for shot in OUTER_SHOTS:
+        results.append(("player alone on the outer screen (%s)" % shot,) + alone_ok(os.path.join(logs, shot + ".err")))
     for shot in ABOVE_SHOTS:
         results.append(("half folded, another player (%s)" % shot,) + above_ok(os.path.join(logs, shot + ".err")))
     return results
