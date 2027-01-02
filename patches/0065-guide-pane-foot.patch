@@ -1,0 +1,14 @@
+diff --git a/Lume/Views/Player/PlayerCompanionGuideGrid.swift b/Lume/Views/Player/PlayerCompanionGuideGrid.swift
+index 0880921..6acbe8d 100644
+--- a/Lume/Views/Player/PlayerCompanionGuideGrid.swift
++++ b/Lume/Views/Player/PlayerCompanionGuideGrid.swift
+@@ -134,6 +134,9 @@
+                 // cell scrolled past the column's top would take taps meant for
+                 // the player above it.
+                 .contentShape(Rectangle())
++                // Lume GF: down to the screen's edge, as the programmes beside it: they scroll under the home
++                // indicator, where the column stopped short and left a black corner (Georgs, 2 Jan)
++                .ignoresSafeArea(.container, edges: .bottom)
+         }
+     }
+ 

@@ -147,12 +147,18 @@ nonisolated enum GFTabletopLayout {
         size.height > size.width && max(leading, trailing) > 0
     }
 
+    /// An iPhone screen at least this wide, held upright, is an iPhone Duo's: its outer one is 466 points wide, its
+    /// inner one 669, every other iPhone's 440 at most.
+    static let duoWidth: CGFloat = 450
+
     /// Whether the player stands alone on a screen this `size` (the whole screen, its side insets included), with no
-    /// guide, episodes or details below it: the iPhone Duo's outer screen, held upright. Lume 3.6's pane made the
-    /// picture small there, with its buttons over the clock and the battery and the pane stopping short of the column
-    /// (Georgs, 29 Dec, on build 170: "it looks very weird ... just make it how it was before, that it just enters the
-    /// player and that's it"). The inner screen (669 points wide) keeps the pane, whatever its insets.
-    static func playerStandsAlone(size: CGSize, leading: CGFloat, trailing: CGFloat) -> Bool {
-        size.width < 600 && controlsUseWholeWidth(size: size, leading: leading, trailing: trailing)
+    /// guide, episodes or details below it: both of the iPhone Duo's screens, held upright. Georgs on the outer one (29
+    /// Dec, on build 170, the picture small and its buttons over the clock): "just make it how it was before, that it
+    /// just enters the player and that's it"; on the inner one (2 Jan, on build 171): "the video is just centered on the
+    /// screen and there's no EPG at the bottom". The outer screen also tells by its side column, should a larger display
+    /// zoom make it narrower. Other iPhones and the iPad keep Lume's pane.
+    static func playerStandsAlone(size: CGSize, leading: CGFloat, trailing: CGFloat, isPad: Bool) -> Bool {
+        guard !isPad, size.height > size.width else { return false }
+        return size.width >= duoWidth || max(leading, trailing) > 0
     }
 }

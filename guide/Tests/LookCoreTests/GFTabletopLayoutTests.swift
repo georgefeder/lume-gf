@@ -181,17 +181,25 @@ struct GFTabletopLayoutTests {
     }
 
     /// Georgs, 29 Dec, on build 170: no guide below the player on the Duo's outer screen.
-    @Test func thePlayerStandsAloneOnTheOuterScreenOnly() {
-        let outer = CGSize(width: 466, height: 678)
-        #expect(GFTabletopLayout.playerStandsAlone(size: outer, leading: 0, trailing: 84))
-        #expect(GFTabletopLayout.playerStandsAlone(size: outer, leading: 84, trailing: 0)) // turned round
-        // the inner screen keeps the pane, with a column at its side or without
-        let inner = CGSize(width: 669, height: 951)
-        #expect(!GFTabletopLayout.playerStandsAlone(size: inner, leading: 0, trailing: 0))
-        #expect(!GFTabletopLayout.playerStandsAlone(size: inner, leading: 0, trailing: 84))
-        // so does every other iPhone; on its side none has a pane anyway
-        #expect(!GFTabletopLayout.playerStandsAlone(size: CGSize(width: 402, height: 874), leading: 0, trailing: 0))
-        #expect(!GFTabletopLayout.playerStandsAlone(size: CGSize(width: 678, height: 466), leading: 0, trailing: 84))
+    @Test func thePlayerStandsAloneOnBothOfTheDuosScreens() {
+        func alone(_ width: CGFloat, _ height: CGFloat, _ leading: CGFloat = 0, _ trailing: CGFloat = 0,
+                   isPad: Bool = false) -> Bool {
+            GFTabletopLayout.playerStandsAlone(size: CGSize(width: width, height: height), leading: leading,
+                                               trailing: trailing, isPad: isPad)
+        }
+        #expect(alone(466, 678, 0, 84)) // the outer screen
+        #expect(alone(466, 678, 84, 0)) // turned round
+        #expect(alone(400, 582, 0, 72)) // at a larger display zoom
+        #expect(alone(669, 951)) // the inner screen, with a column at its side or without
+        #expect(alone(669, 951, 0, 84))
+        // every other iPhone keeps the pane, the biggest too, and so does the iPad
+        #expect(!alone(402, 874))
+        #expect(!alone(440, 956))
+        #expect(!alone(744, 1133, isPad: true))
+        #expect(!alone(1032, 1376, isPad: true))
+        // on its side there is no pane anyway
+        #expect(!alone(678, 466, 0, 84))
+        #expect(!alone(951, 669))
     }
 
     @Test func `the pretend fold splits the screen in the middle`() {

@@ -157,7 +157,7 @@ index 1dd5667..e6328a9 100644
  
                  VStack(alignment: .leading, spacing: 8) {
 diff --git a/Lume/Views/Settings/PlayerSettingsView.swift b/Lume/Views/Settings/PlayerSettingsView.swift
-index f73e1cc..dba6e5f 100644
+index 6b2984e..cb697c3 100644
 --- a/Lume/Views/Settings/PlayerSettingsView.swift
 +++ b/Lume/Views/Settings/PlayerSettingsView.swift
 @@ -23,8 +23,6 @@
@@ -169,7 +169,7 @@ index f73e1cc..dba6e5f 100644
          @AppStorage(PlayerSettings.Playback.skipIntervalKey)
          private var skipIntervalRaw = PlayerSkipInterval.platformDefault
          @AppStorage(PlayerSettings.StreamInfo.enabledKey)
-@@ -119,6 +117,8 @@
+@@ -121,6 +119,8 @@
  
          var body: some View {
              List {
@@ -178,7 +178,7 @@ index f73e1cc..dba6e5f 100644
                  Section {
                      if showsRotateToLandscape {
                          Toggle("Rotate to Landscape", isOn: $rotateToLandscape)
-@@ -190,26 +190,7 @@
+@@ -192,26 +192,7 @@
  
                  PlayerSubtitlesSection()
  

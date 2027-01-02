@@ -1,5 +1,5 @@
 diff --git a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
-index ced4346..00af3a7 100644
+index ced4346..642ad20 100644
 --- a/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
 +++ b/Lume/Views/Player/FullScreenPlayerView+PortraitCompanion.swift
 @@ -57,12 +57,20 @@ extension EnvironmentValues {
@@ -31,8 +31,8 @@ index ced4346..00af3a7 100644
 +                // Lume GF: read in this pass too, so opened standing the pane never shows first
 +                let stoodUp = gfTabletop != nil
 +                    || GFTabletopLayout.split(size: proxy.size, folds: GFTabletop.folds(proxy)) != nil
-+                let standsAlone = gfStandsAlone(proxy) // Lume GF
-+                let available = companion(for: proxy.size, withoutPane: stoodUp || standsAlone)
++                let duoScreen = gfDuoScreen(proxy) // Lume GF: the player alone, whole or folded
++                let available = companion(for: proxy.size, withoutPane: stoodUp || duoScreen != nil)
                  let isPortrait = proxy.size.height > proxy.size.width
                  let companion = isExpanded ? .none : available
                  let isSplit = companion != .none
@@ -48,13 +48,14 @@ index ced4346..00af3a7 100644
                          .environment(\.playerIsCompactFrame, isSplit)
                          .environment(
                              \.playerControlsMetrics,
-@@ -101,12 +115,20 @@ extension EnvironmentValues {
+@@ -101,12 +115,21 @@ extension EnvironmentValues {
                  .onChange(of: isPortrait, initial: true) { _, isPortrait in
                      if isPortrait { PlayerOrientationLock.noteIsPortrait() }
                  }
 +                // Lume GF: for the live log and the screenshots' check
-+                .onChange(of: standsAlone, initial: true) { _, standsAlone in
-+                    if standsAlone { GFTabletop.log("outer screen: \(isSplit ? "a pane below" : "the player alone")") }
++                .onChange(of: duoScreen, initial: true) { _, duoScreen in
++                    guard let duoScreen else { return }
++                    GFTabletop.log("\(duoScreen) screen: \(isSplit ? "a pane below" : "the player alone")")
 +                }
              }
              .background {
@@ -69,16 +70,19 @@ index ced4346..00af3a7 100644
              .onAppear { isEnabled = PlayerSettings.Playback.portraitCompanion }
              .onChange(of: scenePhase) { _, phase in
                  guard phase == .active else { return }
-@@ -114,13 +136,35 @@ extension EnvironmentValues {
+@@ -114,13 +137,38 @@ extension EnvironmentValues {
              }
          }
  
-+        /// Lume GF: on the iPhone Duo's outer screen the player opens alone, as before Lume 3.6. Read in the layout pass
-+        /// itself, so the pane never shows first; the player is laid out beside the screen's side column.
-+        private func gfStandsAlone(_ proxy: GeometryProxy) -> Bool {
++        /// Lume GF: which of the iPhone Duo's screens the player is on, held upright: it stands alone there, as before
++        /// Lume 3.6 (`GFTabletopLayout.playerStandsAlone`); nil anywhere else. Read in the layout pass itself, so the
++        /// pane never shows first; on the outer screen the player is laid out beside its side column.
++        private func gfDuoScreen(_ proxy: GeometryProxy) -> String? {
 +            let sides = proxy.safeAreaInsets
 +            let screen = CGSize(width: proxy.size.width + sides.leading + sides.trailing, height: proxy.size.height)
-+            return GFTabletopLayout.playerStandsAlone(size: screen, leading: sides.leading, trailing: sides.trailing)
++            guard GFTabletopLayout.playerStandsAlone(size: screen, leading: sides.leading, trailing: sides.trailing,
++                                                     isPad: isPad) else { return nil }
++            return max(sides.leading, sides.trailing) > 0 ? "outer" : "inner"
 +        }
 +
 +        /// Lume GF: how tall a player that doesn't split itself is above the fold, below the status bar's room.
@@ -95,8 +99,8 @@ index ced4346..00af3a7 100644
 +
          /// The companion the split layout would show without the expansion.
 -        private func companion(for size: CGSize) -> PlayerCompanionContent {
-+        /// Lume GF: none on an iPhone Duo stood up half folded or on its outer screen, nor with Rotate to Landscape on,
-+        /// as its setting says (it would flash up while the phone turns, as when a Duo is opened flat).
++        /// Lume GF: none on an iPhone Duo, nor with Rotate to Landscape on, as its setting says (it would flash up
++        /// while the phone turns).
 +        private func companion(for size: CGSize, withoutPane: Bool) -> PlayerCompanionContent {
              PlayerPortraitLayout.resolve(
                  size: size,
@@ -235,3 +239,20 @@ index 085794d..08e4001 100644
          }
  
          static func release(_ holder: String) {
+diff --git a/Lume/Views/Settings/PlayerSettingsView.swift b/Lume/Views/Settings/PlayerSettingsView.swift
+index f73e1cc..6b2984e 100644
+--- a/Lume/Views/Settings/PlayerSettingsView.swift
++++ b/Lume/Views/Settings/PlayerSettingsView.swift
+@@ -95,9 +95,11 @@
+         }
+ 
+         /// iPhone and iPad, where the portrait player has room for a pane below it.
++        /// Lume GF: not the iPhone Duo, whose player stands alone (`GFTabletopLayout.playerStandsAlone`).
+         private var showsPortraitCompanion: Bool {
+             #if os(iOS)
+-                true
++                UIDevice.current.userInterfaceIdiom == .pad
++                    || (GFWindowSize.shortSide ?? 0) < GFTabletopLayout.duoWidth
+             #else
+                 false
+             #endif
